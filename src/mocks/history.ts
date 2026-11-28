@@ -34,7 +34,12 @@ export function pumpActive(ms: number): boolean {
  * верхний слой (-10 см) реагирует сразу, глубокие (-20..-60 см) — с запаздыванием
  * и меньшей амплитудой, чтобы в плеере было видно просачивание воды сверху вниз.
  */
-function percolationPulse(hourOfDay: number, startHour: number, depthCm: number, peak: number): number {
+function percolationPulse(
+  hourOfDay: number,
+  startHour: number,
+  depthCm: number,
+  peak: number,
+): number {
   const lag = (depthCm / 60) * 3.5 // до 3.5 ч запаздывания на 60 см
   let dt = hourOfDay - (startHour + lag)
   if (dt < 0) dt += 24

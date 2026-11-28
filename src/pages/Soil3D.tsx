@@ -524,7 +524,14 @@ function MoistureDroplets({
 /** Процедурный травяной покров на верхней грани блока */
 function GrassCover() {
   const blades = useMemo(() => {
-    const arr: Array<{ x: number; z: number; h: number; tiltX: number; tiltZ: number; color: string }> = []
+    const arr: Array<{
+      x: number
+      z: number
+      h: number
+      tiltX: number
+      tiltZ: number
+      color: string
+    }> = []
     const palette = ['#4b8624', '#5c9d2e', '#70b338', '#3d711c', '#82bf42']
     const cols = 11
     const rows = 9
@@ -711,7 +718,11 @@ function SoilBlock({
             </mesh>
             <mesh position={[0.26, 0, 0.02]}>
               <sphereGeometry args={[0.11, 10, 10]} />
-              <meshStandardMaterial color={ringColor} emissive={ringColor} emissiveIntensity={0.55} />
+              <meshStandardMaterial
+                color={ringColor}
+                emissive={ringColor}
+                emissiveIntensity={0.55}
+              />
             </mesh>
           </group>
         )
