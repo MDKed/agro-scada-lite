@@ -18,7 +18,8 @@ async function login(page: import('@playwright/test').Page) {
 test('3D-сцена: canvas, метки постов с значениями, линии связи', async ({ page }) => {
   await login(page)
   await page.goto('/o/1')
-  // вид 3D — по умолчанию при WebGL
+  // D-48: вид по умолчанию — карта, 3D выбираем явно
+  await page.getByRole('tab', { name: '3D-сцена' }).click()
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 15_000 })
   // метки постов (drei Html): названия и значения
   await expect(page.getByText('Пост 1', { exact: true }).first()).toBeVisible()
@@ -30,6 +31,7 @@ test('3D-сцена: canvas, метки постов с значениями, л
 test('3D-сцена: клик по посту → панель с значениями и исполнителями', async ({ page }) => {
   await login(page)
   await page.goto('/o/1')
+  await page.getByRole('tab', { name: '3D-сцена' }).click()
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 15_000 })
   // метки в проекции могут перекрываться — force-клик по DOM-кнопке открывает
   // панель выбранного (в проекции) поста; механика клика и панель — что важно

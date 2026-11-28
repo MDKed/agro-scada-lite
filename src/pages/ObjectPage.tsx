@@ -55,10 +55,12 @@ function LinkBadge({ ok, text }: { ok: boolean; text: string }) {
   return <p className={ok ? `${s.link} ${s.linkOk}` : `${s.link} ${s.linkBad}`}>● {text}</p>
 }
 
+// Порядок и вид по умолчанию — решение владельца 2026-11-29: Карта → Дашборд → 3D-сцена,
+// при открытии показывается карта (D-48; спека 05 §3 «по умолчанию 3D» переопределена)
 const VIEWS: Array<[ViewMode, string]> = [
-  ['3d', ru.objectPage.view3d],
-  ['dashboard', ru.objectPage.viewDashboard],
   ['map', ru.objectPage.viewMap],
+  ['dashboard', ru.objectPage.viewDashboard],
+  ['3d', ru.objectPage.view3d],
 ]
 
 function ViewSwitch({ current, onSelect }: { current: ViewMode; onSelect: (v: ViewMode) => void }) {
@@ -131,8 +133,9 @@ export function ObjectPage() {
   const webgl = useMemo(() => hasWebGL(), [])
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null)
   useEffect(() => {
-    if (view === null) setView(webgl ? '3d' : 'dashboard')
-  }, [view, webgl])
+    // вид по умолчанию — карта (D-48), независимо от наличия WebGL
+    if (view === null) setView('map')
+  }, [view])
 
   const dashboard = dashboards?.find((d) => d.object_id === id)
   const create = useCreateDashboard()
