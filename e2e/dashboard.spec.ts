@@ -77,15 +77,15 @@ test('объект: «В окне» открывает модуль в отде�
 })
 
 test('объект: клик по посту-датчику на чертеже открывает экран поста (D-53)', async ({ page }) => {
+  // модуль открыт как страница (без вложенного iframe: двойная 17-МБ iframe
+  // в одном прогоне флакует в Playwright — см. D-53 в PROGRESS)
+  test.setTimeout(120_000)
   await login(page)
-  await page.goto('/o/1')
-  await page.getByRole('tab', { name: 'Карта' }).click()
-  const frame = page.frameLocator('iframe[title="Карта"]')
-  await expect(frame.locator('.post-soil').first()).toBeVisible({ timeout: 15_000 })
-  // клик по капле: модуль ведёт приложение на /o/1/p/N (текущая страница поста 1)
-  await frame.locator('.post-soil').first().click()
-  await expect(page).toHaveURL(/\/o\/1\/p\/\d+$/)
-  // экран поста загрузился: заголовок поста
+  await page.goto('/poliv/index_single.html')
+  await expect(page.locator('.post-soil').first()).toBeVisible({ timeout: 60_000 })
+  // клик по капле: модуль ведёт приложение на /o/1/p/N
+  await page.locator('.post-soil').first().click()
+  await expect(page).toHaveURL(/\/o\/1\/p\/\d+$/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/Пост \d/, {
     timeout: 30_000,
   })

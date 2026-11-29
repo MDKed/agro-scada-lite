@@ -32,6 +32,10 @@ const vitePWA = VitePWA({
     // index.html явно: 17-МБ модуль полива (poliv/*.html) в precache не попадает
     // (workbox-лимит 2 MiB всё равно бы его пропустил с warning)
     globPatterns: ['**/*.{js,css,svg,png}', 'index.html'],
+    // D-54: SPA-fallback не должен перехватывать навигации на модуль полива —
+    // иначе /poliv/index_single.html отдаёт index.html приложения и модуль
+    // не открывается ни напрямую, ни в iframe вкладки «Карта»
+    navigateFallbackDenylist: [/^\/poliv\//, /\/poliv\/index_single\.html$/],
   },
 })
 

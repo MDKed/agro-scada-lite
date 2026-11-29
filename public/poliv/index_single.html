@@ -794,6 +794,13 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
 #layers-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
 #layers-head hr{flex:1;margin:0}
 #layers-hide{background:none;border:none;cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;color:#333}
+#meteo-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:3000;display:flex;align-items:center;justify-content:center}
+#meteo-modal.hidden{display:none}
+#meteo-card{position:relative;background:#fff;border-radius:10px;padding:14px 18px 10px;max-width:960px;width:96%;box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:13px}
+#meteo-card h3{margin:0 0 8px;font-size:16px}
+#meteo-card .meteo-sub{color:#666;margin:0 0 10px}
+#meteo-svg{width:100%;height:auto;display:block}
+#meteo-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:22px;cursor:pointer;color:#555}
 #layers-toggle{position:absolute;left:0;top:44px;z-index:900;background:var(--head);
   color:#fff;border:none;border-radius:0 6px 6px 0;padding:8px 5px;cursor:pointer;display:none}
 #layers-box label{display:flex;gap:6px;align-items:center;margin:2px 0;cursor:pointer}
@@ -814,6 +821,14 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
     <button class="tbtn" id="b-import" title="Открыть проект из JSON">📂 Открыть</button>
     <button class="tbtn" id="b-export" title="Сохранить проект в JSON">💾 Сохранить JSON</button>
     <button class="tbtn warn" id="b-reset" title="Удалить всё">🗑 Сброс</button>
+  </div>
+  <div id="meteo-modal" class="hidden">
+    <div id="meteo-card">
+      <button id="meteo-close" title="Закрыть">×</button>
+      <h3 id="meteo-title">Метеостанция</h3>
+      <p class="meteo-sub">Схема приборов (демо-значения; точка росы рассчитана из температуры и влажности)</p>
+      <div id="meteo-body"></div>
+    </div>
   </div>
   <div id="main">
     <div id="map">
@@ -1136,6 +1151,7 @@ function renderAll(){
     } else {
       const mk = L.marker([p.lat,p.lon], {icon: postIcon(p), draggable: MODE!=='wire' && MODE!=='calibrate', zIndexOffset:500});
       mk.on('click', e => { L.DomEvent.stop(e); if (MODE==='wire'){ if (!wirePending) startWire(p.id, e); }
+        else if (MODE==='select' && p.type==='meteo'){ openMeteoModal(p); }
         else if (MODE==='select' && p.id.indexOf('p-scada-')===0){
           /* SCADA (D-53): клик по посту-датчику открывает экран поста приложения
              (как было с OSM-картой); правка поста — через ведомость справа.
@@ -1793,6 +1809,8 @@ document.querySelectorAll('input[name=pfilter]').forEach(r => r.addEventListener
   applyPostFilter();
   rebuildTree();
 }));
+document.getElementById('meteo-close').onclick = closeMeteoModal;
+document.getElementById('meteo-modal').onclick = (e) => { if (e.target.id === 'meteo-modal') closeMeteoModal(); };
 document.getElementById('layers-hide').onclick = () => {
   document.getElementById('layers-box').classList.add('hidden');
   document.getElementById('layers-toggle').style.display = 'block';
@@ -1991,8 +2009,100 @@ const SEED_POSTS = [
   "lat": 44.5236,
   "lon": 33.633,
   "note": ""
+ },
+ {
+  "id": "p-scada-m1",
+  "type": "meteo",
+  "name": "Метеостанция 1",
+  "lat": 44.5395,
+  "lon": 33.6295,
+  "note": ""
  }
 ];
+
+/* ---------- взрыв-схема метеостанции (D-54) ---------- */
+const METEO_PARAMS = [
+  ["t",   "Температура воздуха", "°C"],
+  ["rh",  "Влажность воздуха", "%"],
+  ["rad", "Солнечная радиация", "Вт/м²"],
+  ["rain","Осадки", "мм"],
+  ["wind","Сила ветра", "м/с"],
+  ["dir", "Направление ветра", ""],
+  ["td",  "Точка росы", "°C"]
+];
+function meteoFrame(id, x, y, w) {
+  const p = METEO_PARAMS.find(q => q[0] === id);
+  return '<g class="mf">'
+    + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="58" rx="8" fill="#f4f7fb" stroke="#7FA650" stroke-width="1.5"/>'
+    + '<text x="' + (x + 10) + '" y="' + (y + 20) + '" font-size="11" fill="#666">' + p[1] + '</text>'
+    + '<text id="mv-' + id + '" x="' + (x + 10) + '" y="' + (y + 45) + '" font-size="22" font-weight="600" fill="#2F5D8A">—</text>'
+    + '<text x="' + (x + w - 8) + '" y="' + (y + 45) + '" font-size="12" fill="#888" text-anchor="end">' + p[2] + '</text>'
+    + '</g>';
+}
+function openMeteoModal(post) {
+  const md = document.getElementById("meteo-modal");
+  document.getElementById("meteo-title").textContent = "Метеостанция — " + post.name;
+  // демо-«живые» значения: дрожание при каждом открытии; точка росы — по формуле Магнуса из T и RH
+  const rnd = (base, spread) => base + (Math.random() - 0.5) * 2 * spread;
+  const T = rnd(22, 3), RH = Math.min(95, Math.max(20, rnd(58, 8)));
+  const gamma = Math.log(RH / 100) + 17.62 * T / (243.12 + T);
+  const Td = 243.12 * gamma / (17.62 - gamma);
+  const wind = Math.abs(rnd(4.2, 2));
+  const dirs = ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"];
+  const dir = dirs[Math.floor(Math.random() * 8)] + " " + Math.round(rnd(220, 60)) + "°";
+  const vals = {
+    t:    "+" + T.toFixed(1) + " °C",
+    rh:   Math.round(RH) + " %",
+    rad:  Math.round(Math.max(0, rnd(640, 180))) + " Вт/м²",
+    rain: Math.max(0, rnd(2.4, 1.4)).toFixed(1) + " мм",
+    wind: wind.toFixed(1) + " м/с",
+    dir:  dir,
+    td:   Td.toFixed(1) + " °C"
+  };
+  const F = (id, x, y, w) => meteoFrame(id, x, y, w);
+  const svg = '<svg id="meteo-svg" viewBox="0 0 900 520">'
+    + '<line x1="450" y1="430" x2="450" y2="105" stroke="#5b4a3a" stroke-width="6"/>'
+    + '<rect x="440" y="400" width="46" height="30" rx="4" fill="#c9c2b6"/><text x="463" y="448" font-size="11" fill="#777" text-anchor="middle">логгер</text>'
+    + '<line x1="450" y1="150" x2="500" y2="168" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<rect x="500" y="160" width="60" height="76" rx="8" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
+    + [0,1,2,3,4].map(i => '<line x1="504" y1="' + (172 + i * 13) + '" x2="556" y2="' + (172 + i * 13) + '" stroke="#8a7f6f" stroke-width="2"/>').join("")
+    + '<g>'
+    + '<circle cx="450" cy="95" r="7" fill="#5b4a3a"/>'
+    + [0,120,240].map(a => { const r = (a * Math.PI / 180), cx = 450 + 26 * Math.cos(r), cy = 95 + 26 * Math.sin(r); return '<line x1="450" y1="95" x2="' + cx + '" y2="' + cy + '" stroke="#5b4a3a" stroke-width="3"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#7FA650"/>'; }).join("")
+    + '</g>'
+    + '<line x1="450" y1="120" x2="496" y2="108" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<path d="M496 100 L522 108 L496 116 Z" fill="#7FA650"/>'
+    + '<line x1="450" y1="215" x2="496" y2="230" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<circle cx="510" cy="236" r="14" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<circle cx="510" cy="236" r="6" fill="#E8B62A"/>'
+    + '<path d="M368 350 L392 350 L384 372 L376 372 Z" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<rect x="374" y="372" width="12" height="26" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<line x1="380" y1="350" x2="440" y2="392" stroke="#5b4a3a" stroke-width="3"/>'
+    + '<g stroke="#9db08a" stroke-width="1.5" stroke-dasharray="5 4" fill="none">'
+    + '<polyline points="482,88 640,95"/>'
+    + '<polyline points="522,108 640,200"/>'
+    + '<polyline points="524,236 640,306"/>'
+    + '<polyline points="380,380 258,402"/>'
+    + '<polyline points="500,168 258,42"/>'
+    + '<polyline points="556,180 640,44"/>'
+    + '<polyline points="556,215 640,406"/>'
+    + '</g>'
+    + F("t",    60,  12,  200)
+    + F("rh",   640, 12,  200)
+    + F("rad",  640, 304, 200)
+    + F("rain", 60,  400, 200)
+    + F("wind", 640, 88,  200)
+    + F("dir",  640, 196, 200)
+    + F("td",   640, 400, 200)
+    + '</svg>';
+  document.getElementById("meteo-body").innerHTML = svg;
+  for (const k of Object.keys(vals)) {
+    const el = document.getElementById("mv-" + k);
+    if (el) el.textContent = vals[k];
+  }
+  md.classList.remove("hidden");
+}
+function closeMeteoModal(){ document.getElementById("meteo-modal").classList.add("hidden"); }
 
 (function init(){
   try {
