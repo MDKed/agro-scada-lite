@@ -76,6 +76,21 @@ test('объект: «В окне» открывает модуль в отде�
   expect(popup.url()).toContain('/poliv/index_single.html')
 })
 
+test('объект: клик по посту-датчику на чертеже открывает экран поста (D-53)', async ({ page }) => {
+  await login(page)
+  await page.goto('/o/1')
+  await page.getByRole('tab', { name: 'Карта' }).click()
+  const frame = page.frameLocator('iframe[title="Карта"]')
+  await expect(frame.locator('.post-soil').first()).toBeVisible({ timeout: 15_000 })
+  // клик по капле: модуль ведёт приложение на /o/1/p/N (текущая страница поста 1)
+  await frame.locator('.post-soil').first().click()
+  await expect(page).toHaveURL(/\/o\/1\/p\/\d+$/)
+  // экран поста загрузился: заголовок поста
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Пост \d/, {
+    timeout: 30_000,
+  })
+})
+
 test('телефон 360: виджеты в одну колонку (только порядок)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await login(page)

@@ -1135,7 +1135,19 @@ function renderAll(){
       postMarkers[p.id].setLatLng([p.lat,p.lon]).setIcon(postIcon(p));
     } else {
       const mk = L.marker([p.lat,p.lon], {icon: postIcon(p), draggable: MODE!=='wire' && MODE!=='calibrate', zIndexOffset:500});
-      mk.on('click', e => { L.DomEvent.stop(e); if (MODE==='wire'){ if (!wirePending) startWire(p.id, e); } else select('post', p.id); });
+      mk.on('click', e => { L.DomEvent.stop(e); if (MODE==='wire'){ if (!wirePending) startWire(p.id, e); }
+        else if (MODE==='select' && p.id.indexOf('p-scada-')===0){
+          /* SCADA (D-53): клик по посту-датчику открывает экран поста приложения
+             (как было с OSM-картой); правка поста — через ведомость справа.
+             p-scada-vN → /o/1/p/N (виноградник), p-scada-nN → /o/2/p/12+N (насосная) */
+          const mScada = /^p-scada-([vn])(\d+)$/.exec(p.id);
+          if (mScada){
+            const rootUrl = location.href.replace(/poliv\/[^/]*$/, '');
+            const postPath = mScada[1]==='v' ? ('o/1/p/' + mScada[2]) : ('o/2/p/' + (12 + parseInt(mScada[2], 10)));
+            window.top.location.href = rootUrl + postPath;
+          } else select('post', p.id);
+        }
+        else select('post', p.id); });
       mk.on('dragend', () => {
         const ll = mk.getLatLng(); snapshot();
         p.lat = +ll.lat.toFixed(7); p.lon = +ll.lng.toFixed(7);
