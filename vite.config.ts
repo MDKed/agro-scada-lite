@@ -29,7 +29,9 @@ const vitePWA = VitePWA({
   },
   workbox: {
     // оболочка = вся статика сборки (js/css/html/svg/png); API не кэшируем
-    globPatterns: ['**/*.{js,css,html,svg,png}'],
+    // index.html явно: 17-МБ модуль полива (poliv/*.html) в precache не попадает
+    // (workbox-лимит 2 MiB всё равно бы его пропустил с warning)
+    globPatterns: ['**/*.{js,css,svg,png}', 'index.html'],
   },
 })
 

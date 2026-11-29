@@ -55,14 +55,15 @@ test('объект: конструктор добавляет виджет и с
   await expect(page.getByText('Тестовая лампа').first()).toBeVisible()
 })
 
-test('объект: карта с маркерами постов', async ({ page }) => {
+test('объект: встроенный модуль полива (D-49)', async ({ page }) => {
   await login(page)
   await page.goto('/o/1')
   await page.getByRole('tab', { name: 'Карта' }).click()
-  // Leaflet контейнер и тайлы OSM
-  await expect(page.locator('.leaflet-container')).toBeVisible()
-  // 12 маркеров виноградника (цветные divIcon)
-  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(12)
+  // iframe модуля (тот же origin — содержимое доступно)
+  const frame = page.frameLocator('iframe[title="Карта"]')
+  await expect(frame.locator('#map')).toBeVisible({ timeout: 15_000 })
+  // Leaflet внутри модуля поднялся (чертёж/тайлы)
+  await expect(frame.locator('.leaflet-container')).toBeVisible()
 })
 
 test('телефон 360: виджеты в одну колонку (только порядок)', async ({ page }) => {

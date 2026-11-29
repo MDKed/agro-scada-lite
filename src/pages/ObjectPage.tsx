@@ -11,7 +11,7 @@ import { useObjects } from '@/api/endpoints/objects'
 import { useTagValues } from '@/api/endpoints/tags'
 import { ru } from '@/i18n/ru'
 import { DashboardView } from './ObjectDashboard'
-import { ObjectMap } from './ObjectMap'
+import { PolivFrame } from './PolivFrame'
 import { buildCatalog, linkStatusOf, objectTypeLabel } from './overview-helpers'
 import { ScenePostPanel } from './ScenePostPanel'
 import type { WidgetConfig } from '@/widgets/types'
@@ -215,7 +215,7 @@ export function ObjectPage() {
         </Suspense>
       )}
 
-      {currentView === 'map' && <ObjectMap posts={(posts ?? []) as PostT[]} objectId={id} />}
+      {currentView === 'map' && <PolivFrame />}
 
       {currentView === 'dashboard' && (
         <DashboardView

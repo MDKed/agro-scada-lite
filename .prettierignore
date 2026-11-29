@@ -17,3 +17,6 @@ agent_pack/
 package-lock.json
 src/api/types.gen.ts
 mockServiceWorker.js
+
+# Встроенный офлайн-редактор полива (артефакт владельца, без правок форматированием)
+public/poliv/
