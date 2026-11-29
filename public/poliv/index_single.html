@@ -693,7 +693,8 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
   display:flex;flex-direction:column;min-height:0}
 #side.hidden{display:none}
 #side-toggle{position:absolute;right:0;top:44px;z-index:900;background:var(--head);
-  color:#fff;border:none;border-radius:6px 0 0 6px;padding:8px 5px;cursor:pointer}
+  color:#fff;border:none;border-radius:6px 0 0 6px;padding:8px 5px;cursor:pointer;display:none}
+#side-hide{margin-left:auto;background:none;border:none;cursor:pointer;font-size:16px;line-height:1;padding:4px 10px;color:#333}
 /* ---------- вкладки ---------- */
 #tabs{display:flex;background:#e8ebef;border-bottom:1px solid var(--line)}
 #tabs .tab{flex:1;text-align:center;padding:8px 4px;cursor:pointer;font-size:13px;color:#4a5260}
@@ -838,7 +839,7 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
       <div id="tabs">
         <div class="tab active" data-t="objects">Объекты</div>
         <div class="tab" data-t="bom">Ведомость</div>
-        <div class="tab" data-t="cal">Калибровка</div>
+        <div class="tab" data-t="cal">Калибровка</div><button id="side-hide" title="Свернуть панель">›</button>
       </div>
       <div class="tabbody active" id="tab-objects">
         <div class="tree" id="tree"></div>
@@ -1788,9 +1789,15 @@ document.getElementById('layers-toggle').onclick = () => {
   document.getElementById('layers-box').classList.remove('hidden');
   document.getElementById('layers-toggle').style.display = 'none';
 };
+document.getElementById('side-hide').onclick = () => {
+  document.getElementById('side').classList.add('hidden');
+  document.getElementById('side-toggle').style.display = 'block';
+  setTimeout(() => map.invalidateSize(), 60);
+};
 document.getElementById('side-toggle').onclick = () => {
-  const s = document.getElementById('side');
-  s.classList.toggle('hidden');
+  document.getElementById('side').classList.remove('hidden');
+  document.getElementById('side-toggle').style.display = 'none';
+  setTimeout(() => map.invalidateSize(), 60);
 };
 document.getElementById('m-select').onclick = () => setMode('select');
 document.getElementById('m-post-soil').onclick = () => setMode('post-soil');
