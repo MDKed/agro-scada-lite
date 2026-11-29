@@ -401,6 +401,8 @@ export const ru = {
     view3d: '3D-сцена',
     viewDashboard: 'Дашборд',
     viewMap: 'Карта',
+    // D-50: открыть модуль полива в отдельном окне браузера
+    openInWindow: 'В окне',
     linkOk: 'Связь с объектом: все модемы онлайн',
     linkPartial: 'Связь с объектом: {online} из {total} модемов',
     linkNone: 'Нет связи с объектом',

@@ -66,6 +66,16 @@ test('объект: встроенный модуль полива (D-49)', asyn
   await expect(frame.locator('.leaflet-container')).toBeVisible()
 })
 
+test('объект: «В окне» открывает модуль в отдельном окне (D-50)', async ({ page }) => {
+  await login(page)
+  await page.goto('/o/1')
+  await page.getByRole('tab', { name: 'Карта' }).click()
+  const popupPromise = page.waitForEvent('popup')
+  await page.getByRole('button', { name: /В окне/ }).click()
+  const popup = await popupPromise
+  expect(popup.url()).toContain('/poliv/index_single.html')
+})
+
 test('телефон 360: виджеты в одну колонку (только порядок)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await login(page)
