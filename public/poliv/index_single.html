@@ -787,8 +787,14 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
 .vertex-dot.post-end{background:#1976d2}
 .zone-label{font-size:11px;color:#1b5e20;font-weight:600;text-shadow:0 0 3px #fff,0 0 3px #fff}
 /* легенда слоёв */
-#layers-box{position:absolute;left:10px;top:10px;z-index:800;background:#fff;
-  border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:8px 10px;font-size:13px}
+#layers-box{position:absolute;left:0;top:0;bottom:0;width:230px;z-index:800;background:#fff;
+  border-radius:0;box-shadow:2px 0 10px rgba(0,0,0,.25);padding:8px 10px;font-size:13px;overflow-y:auto}
+#layers-box.hidden{display:none}
+#layers-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#layers-head hr{flex:1;margin:0}
+#layers-hide{background:none;border:none;cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;color:#333}
+#layers-toggle{position:absolute;left:0;top:44px;z-index:900;background:var(--head);
+  color:#fff;border:none;border-radius:0 6px 6px 0;padding:8px 5px;cursor:pointer;display:none}
 #layers-box label{display:flex;gap:6px;align-items:center;margin:2px 0;cursor:pointer}
 #layers-box hr{border:none;border-top:1px solid var(--line);margin:6px 0}
 </style>
@@ -811,8 +817,7 @@ html,body{height:100%;margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-se
   <div id="main">
     <div id="map">
       <button id="side-toggle" title="Показать/скрыть панель">◧</button>
-      <div id="layers-box">
-        <b>Слои</b><hr>
+      <button id="layers-toggle" title="Показать/скрыть панель слоёв">◧</button><div id="layers-box"><div id="layers-head"><b>Слои</b><button id="layers-hide" title="Свернуть панель">‹</button></div><hr>
         <label><input type="radio" name="base" value="esri" checked> Спутник (онлайн)</label>
         <label><input type="radio" name="base" value="osm"> OSM схема (онлайн)</label>
         <label><input type="radio" name="base" value="none"> Без подложки</label>
@@ -983,7 +988,7 @@ const map = L.map('map', {zoomControl:false, doubleClickZoom:false}).setView([44
 L.control.zoom({position:'bottomright'}).addTo(map);
 // окошко слоёв и кнопка панели лежат внутри контейнера карты — без этого их
 // клики и перетаскивание улетают в карту (создание объектов, драг, колесо)
-['layers-box', 'side-toggle'].forEach(id => {
+['layers-box', 'side-toggle', 'layers-toggle'].forEach(id => {
   const el = document.getElementById(id);
   L.DomEvent.disableClickPropagation(el);
   L.DomEvent.disableScrollPropagation(el);
@@ -1775,6 +1780,14 @@ document.querySelectorAll('input[name=pfilter]').forEach(r => r.addEventListener
   applyPostFilter();
   rebuildTree();
 }));
+document.getElementById('layers-hide').onclick = () => {
+  document.getElementById('layers-box').classList.add('hidden');
+  document.getElementById('layers-toggle').style.display = 'block';
+};
+document.getElementById('layers-toggle').onclick = () => {
+  document.getElementById('layers-box').classList.remove('hidden');
+  document.getElementById('layers-toggle').style.display = 'none';
+};
 document.getElementById('side-toggle').onclick = () => {
   const s = document.getElementById('side');
   s.classList.toggle('hidden');
