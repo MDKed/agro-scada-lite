@@ -130,8 +130,13 @@ function usePostPageData(objId: number, pId: number) {
     () => (alarms ?? []).filter((a) => a.post_id === pId && (a.state ?? '').startsWith('active')),
     [alarms, pId],
   )
+  // контракт 07 §2: на графике до 8 тегов (у поста с полным зондом их больше)
   const chartTags = useMemo(
-    () => postValues.map((v) => v.tag_id ?? '').filter(Boolean),
+    () =>
+      postValues
+        .map((v) => v.tag_id ?? '')
+        .filter(Boolean)
+        .slice(0, 8),
     [postValues],
   )
 
