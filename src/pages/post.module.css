@@ -205,15 +205,17 @@
   white-space: nowrap;
 }
 
-/* левая колонка — от левого края колонки в сторону датчика, правая — зеркально */
+/* левая колонка — от левого края колонки к центру фрейма (заходит на прозрачный угол фото), правая — зеркально */
 .probeColTitleLeft {
   left: 0;
   text-align: left;
+  transform: translateX(40px);
 }
 
 .probeColTitleRight {
   right: 0;
   text-align: right;
+  transform: translateX(-24px);
 }
 
 .probeImg {
