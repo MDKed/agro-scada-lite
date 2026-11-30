@@ -79,17 +79,9 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
         </div>
       ))}
       <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
-        <span className={`${s.probeColTitle} ${s.probeColTitleLeft}`}>
-          {ru.soil3d.modeMoisture}
-        </span>
+        <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
         {moist.map((r) => (
-          <ProbeChip
-            key={r.tagId}
-            reading={r}
-            levelIndex={levelIndex}
-            levelCount={levels.length}
-            side="left"
-          />
+          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
         ))}
         {moist.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -97,15 +89,9 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
       <img className={s.probeImg} src={probeImg} alt={ru.postPage.probeAlt} loading="lazy" />
 
       <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
-        <span className={`${s.probeColTitle} ${s.probeColTitleRight}`}>{ru.soil3d.modeTemp}</span>
+        <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
         {temp.map((r) => (
-          <ProbeChip
-            key={r.tagId}
-            reading={r}
-            levelIndex={levelIndex}
-            levelCount={levels.length}
-            side="right"
-          />
+          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
         ))}
         {temp.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -117,18 +103,16 @@ function ProbeChip({
   reading,
   levelIndex,
   levelCount,
-  side,
 }: {
   reading: ProbeReading
   levelIndex: Map<number, number>
   levelCount: number
-  side: 'left' | 'right'
 }) {
   const idx = levelIndex.get(reading.depthCm) ?? 0
   const top = zoneCenterPct(idx, levelCount)
   return (
     <div
-      className={`${s.probeChip} ${side === 'left' ? s.probeChipLeft : s.probeChipRight}`}
+      className={s.probeChip}
       style={{ top: `${top}%` }}
       data-testid={`probe-chip-${reading.tagId}`}
     >
