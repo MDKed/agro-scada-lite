@@ -264,19 +264,6 @@ export function Soil3D({ moisture, temperature }: Soil3DProps) {
 
   const avgUnit = active[0]?.unit ?? (mode === 'moisture' ? '%' : '°C')
   const avgColor = profileColor(avgValue, mode, tempRange)
-  const avgFillPct =
-    avgValue == null
-      ? 0
-      : mode === 'moisture'
-        ? Math.round(clamp01(avgValue / 45) * 100)
-        : Math.round(
-            clamp01(
-              tempRange.max > tempRange.min
-                ? (avgValue - tempRange.min) / (tempRange.max - tempRange.min)
-                : 0.5,
-            ) * 100,
-          )
-
   const maxDepth = (active[active.length - 1]?.depthCm ?? 20) + BLOCK_PAD_CM
   const worldH = maxDepth * CM_TO_UNIT
   const corners = [0, BLOCK_W].flatMap((dx) =>
@@ -329,12 +316,6 @@ export function Soil3D({ moisture, temperature }: Soil3DProps) {
               <span className={s.soilAvgValue} style={{ color: avgColor }}>
                 {avgValue == null ? '—' : `${formatNumber(avgValue)} ${avgUnit}`}
               </span>
-              <div className={s.soilAvgBar}>
-                <div
-                  className={s.soilAvgBarFill}
-                  style={{ width: `${avgFillPct}%`, backgroundColor: avgColor }}
-                />
-              </div>
             </div>
 
             <div className={s.soilLabels}>

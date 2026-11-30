@@ -360,13 +360,7 @@
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(4px);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 16px;
-  min-width: 156px;
+  gap: 4px;
   pointer-events: none;
 }
 
@@ -374,6 +368,7 @@
   font-size: 12px;
   color: var(--text-secondary);
   font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .soilAvgValue {
@@ -382,21 +377,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition: color 0.25s ease;
-}
-
-.soilAvgBar {
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-}
-
-.soilAvgBarFill {
-  height: 100%;
-  border-radius: 999px;
-  transition:
-    width 0.25s ease,
-    background-color 0.25s ease;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Подписи датчиков: HTML-слой справа, позиция по доле глубины */
