@@ -124,9 +124,25 @@
   position: absolute;
   left: 10px;
   right: 10px;
-  border-top: 1px dashed color-mix(in srgb, var(--border) 70%, var(--brand-olive) 30%);
+  border-top: 2px solid color-mix(in srgb, var(--border) 60%, var(--brand-olive) 40%);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+/* Подпись уровня на линии-разделителе */
+.probeLevelLabel {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  transform: translateY(-50%);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, var(--brand-olive) 40%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .probeCol {

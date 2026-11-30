@@ -69,8 +69,9 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
           key={`line${d}`}
           className={s.probeLevelLine}
           style={{ top: `${depthToTopPct(d, minDepth, maxDepth)}%` }}
-          aria-hidden
-        />
+        >
+          <span className={s.probeLevelLabel}>Уровень {d} см</span>
+        </div>
       ))}
       <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
         <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>

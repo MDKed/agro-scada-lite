@@ -71,8 +71,19 @@ export function valueAt(tagId: string, code: number, levelCm: number, ms: number
       const v = base - evap + morning + evening + n * 1.1
       return +Math.min(42, Math.max(11, v)).toFixed(1)
     }
-    case 0x04: // t грунта 8–12 °C, медленная
-      return +(10 + 1.8 * Math.sin((2 * Math.PI * (ms / DAY - 0.25)) / 3) + n * 0.2).toFixed(1)
+    case 0x04: {
+      // t грунта 8–12 °C, медленная; глубже — холоднее, разница соседних уровней 0,5–0,7 °C
+      const depth = Math.abs(levelCm)
+      // 0,6 °C на каждый следующий уровень зонда (10/20/30/45/60 см), чтобы соседние уровни отличались на 0,5–0,7 °C
+      const levelIdx = [10, 20, 30, 45, 60].indexOf(depth)
+      const gradient = levelIdx >= 0 ? levelIdx * 0.6 : (depth / 10) * 0.6
+      return +(
+        10 +
+        1.8 * Math.sin((2 * Math.PI * (ms / DAY - 0.25)) / 3) +
+        gradient +
+        n * 0.05
+      ).toFixed(1)
+    }
     case 0x05: // EC
       return +(1.2 + 0.15 * n).toFixed(2)
     case 0x06: // давление системы: при работе насоса 2.5–3.2 бар, иначе 0
