@@ -205,19 +205,19 @@ export function PostPage() {
 
       {/* «Текущие значения» и «Разрез почвы» — в один ряд рядом друг с другом */}
       <div className={s.valuesSoilRow}>
-        <section aria-label={ru.postPage.values}>
-          <h2 className={s.blockTitle}>{ru.postPage.values}</h2>
-          {moisture.length > 0 || temperature.length > 0 ? (
-            <SoilProbe moisture={moisture} temperature={temperature} values={postValues} />
-          ) : (
+        {moisture.length > 0 || temperature.length > 0 ? (
+          <SoilProbe moisture={moisture} temperature={temperature} values={postValues} />
+        ) : (
+          <section aria-label={ru.postPage.values}>
+            <h2 className={s.blockTitle}>{ru.postPage.values}</h2>
             <div className={s.valueGrid}>
               {postValues.map((v) => (
                 <CardWidget key={v.tag_id} title={v.name ?? undefined} tags={[v.tag_id ?? '']} />
               ))}
               {postValues.length === 0 && <p className={s.empty}>{ru.widgets.noData}</p>}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <Suspense fallback={<p className={s.empty}>{ru.widgets.noData}</p>}>
           <Soil3DLazy moisture={moisture} temperature={temperature} />

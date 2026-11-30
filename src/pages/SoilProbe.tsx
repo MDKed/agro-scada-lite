@@ -68,37 +68,55 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
   const levelIndex = useMemo(() => new Map(levels.map((d, i) => [d, i])), [levels])
 
   return (
-    <div className={s.probeWrap} data-testid="soil-probe">
-      {levels.map((d, i) => (
-        <div
-          key={`line${d}`}
-          className={s.probeLevelLine}
-          style={{ top: `${levelTopPct(i, levels.length)}%` }}
-        >
-          <span className={s.probeLevelLabel}>Уровень {d} см</span>
+    <section className={s.probe} aria-label={ru.postPage.values}>
+      {/* шапка как у «Разреза почвы»: заголовок внутри фрейма */}
+      <div className={s.soilHead}>
+        <h2 className={s.blockTitle}>{ru.postPage.values}</h2>
+      </div>
+
+      <div className={s.probePanel} data-testid="soil-probe">
+        {levels.map((d, i) => (
+          <div
+            key={`line${d}`}
+            className={s.probeLevelLine}
+            style={{ top: `${levelTopPct(i, levels.length)}%` }}
+          >
+            <span className={s.probeLevelLabel}>Уровень {d} см</span>
+          </div>
+        ))}
+        <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
+          <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
+          {moist.map((r) => (
+            <ProbeChip
+              key={r.tagId}
+              reading={r}
+              levelIndex={levelIndex}
+              levelCount={levels.length}
+            />
+          ))}
+          {moist.length === 0 && <span className={s.probeNone}>—</span>}
         </div>
-      ))}
-      <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
-        <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
-        {moist.map((r) => (
-          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
-        ))}
-        {moist.length === 0 && <span className={s.probeNone}>—</span>}
-      </div>
 
-      <img className={s.probeImg} src={probeImg} alt={ru.postPage.probeAlt} loading="lazy" />
+        <img className={s.probeImg} src={probeImg} alt={ru.postPage.probeAlt} loading="lazy" />
 
-      <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
-        <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
-        {temp.map((r) => (
-          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
-        ))}
-        {temp.length === 0 && <span className={s.probeNone}>—</span>}
+        <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
+          <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
+          {temp.map((r) => (
+            <ProbeChip
+              key={r.tagId}
+              reading={r}
+              levelIndex={levelIndex}
+              levelCount={levels.length}
+            />
+          ))}
+          {temp.length === 0 && <span className={s.probeNone}>—</span>}
+        </div>
       </div>
-    </div>
+    </section>
   )
 }
 
+/** Показатель уровня — просто надпись: значение и глубина, без плашки */
 function ProbeChip({
   reading,
   levelIndex,
