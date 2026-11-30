@@ -112,6 +112,28 @@
   gap: 12px;
 }
 
+/* «Текущие значения» и «Разрез почвы» в один ряд (на узких экранах — столбцом) */
+.valuesSoilRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.valuesSoilRow > section {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .valuesSoilRow {
+    flex-direction: column;
+  }
+
+  .valuesSoilRow > section {
+    width: 100%;
+  }
+}
+
 /* Зонд с показателями по зонам измерения (SoilProbe) */
 
 .probeWrap {

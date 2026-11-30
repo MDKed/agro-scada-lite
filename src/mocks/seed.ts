@@ -250,11 +250,9 @@ export function buildSeed(): Seed {
     for (const lvl of SOIL_MOISTURE_LEVELS) {
       addChannel(eui, 0x03, lvl, 1, i)
     }
-    // Температура грунта на всех уровнях зонда (посты 7–12)
-    if (i > 6) {
-      for (const lvl of SOIL_MOISTURE_LEVELS) {
-        addChannel(eui, 0x04, lvl, 1, i)
-      }
+    // Температура грунта на всех уровнях зонда — на каждом посте
+    for (const lvl of SOIL_MOISTURE_LEVELS) {
+      addChannel(eui, 0x04, lvl, 1, i)
     }
     if (i === 1) addChannel(eui, 0x09, 150, 1, i)
     if (i === 2 || i === 3) addChannel(eui, 0x08, 100, 1, i)
