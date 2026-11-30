@@ -23,6 +23,7 @@ import { formatNumber } from '@/widgets/quality'
 import ws from '@/widgets/widgets.module.css'
 import { soilTagsOf } from './soil3d-helpers'
 import { bsLabel, batteryText } from './post-helpers'
+import { SoilProbe } from './SoilProbe'
 import s from './post.module.css'
 
 /*
@@ -204,12 +205,16 @@ export function PostPage() {
 
       <section aria-label={ru.postPage.values}>
         <h2 className={s.blockTitle}>{ru.postPage.values}</h2>
-        <div className={s.valueGrid}>
-          {postValues.map((v) => (
-            <CardWidget key={v.tag_id} title={v.name ?? undefined} tags={[v.tag_id ?? '']} />
-          ))}
-          {postValues.length === 0 && <p className={s.empty}>{ru.widgets.noData}</p>}
-        </div>
+        {moisture.length > 0 || temperature.length > 0 ? (
+          <SoilProbe moisture={moisture} temperature={temperature} values={postValues} />
+        ) : (
+          <div className={s.valueGrid}>
+            {postValues.map((v) => (
+              <CardWidget key={v.tag_id} title={v.name ?? undefined} tags={[v.tag_id ?? '']} />
+            ))}
+            {postValues.length === 0 && <p className={s.empty}>{ru.widgets.noData}</p>}
+          </div>
+        )}
       </section>
 
       <Suspense fallback={<p className={s.empty}>{ru.widgets.noData}</p>}>

@@ -106,6 +106,96 @@
   gap: 12px;
 }
 
+/* Зонд с показателями по зонам измерения (SoilProbe) */
+
+.probeWrap {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.probeCol {
+  position: relative;
+  flex: 1;
+  min-height: 480px;
+}
+
+.probeColTitle {
+  position: absolute;
+  top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #6b6b65);
+}
+
+.probeImg {
+  height: 560px;
+  width: auto;
+  object-fit: contain;
+}
+
+.probeChip {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-surface) 88%, var(--brand-olive) 12%);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.probeChipLeft {
+  right: 6px;
+  align-items: flex-end;
+}
+
+.probeChipRight {
+  left: 6px;
+  align-items: flex-start;
+}
+
+.probeChipValue {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.probeChipDepth {
+  font-size: 11px;
+  color: var(--text-secondary, #6b6b65);
+}
+
+.probeNone {
+  position: absolute;
+  top: 28px;
+  color: var(--text-secondary, #6b6b65);
+}
+
+@media (max-width: 480px) {
+  .probeImg {
+    height: 420px;
+  }
+
+  .probeCol {
+    min-height: 420px;
+  }
+
+  .probeChip {
+    padding: 4px 6px;
+  }
+
+  .probeChipValue {
+    font-size: 13px;
+  }
+}
+
 /* Soil3D */
 
 .soil {
