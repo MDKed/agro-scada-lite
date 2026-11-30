@@ -39,8 +39,9 @@ describe('SoilProbe — показания по зонам измерения', 
     )
     const m1 = screen.getByTestId('probe-chip-m1')
     const t1 = screen.getByTestId('probe-chip-t1')
-    expect(m1.className).toContain('probeChipLeft')
-    expect(t1.className).toContain('probeChipRight')
+    // оба вида — одинаковый фрейм (единый класс, выключка по центру задаётся CSS)
+    expect(m1.className).toContain('probeChip')
+    expect(t1.className).toContain('probeChip')
     expect(m1).toHaveTextContent('23,4 %')
     expect(m1).toHaveTextContent('10 см')
     // нет данных — прочерк без выдуманного значения

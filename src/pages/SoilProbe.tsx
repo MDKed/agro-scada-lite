@@ -76,13 +76,7 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
       <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
         <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
         {moist.map((r) => (
-          <ProbeChip
-            key={r.tagId}
-            reading={r}
-            minDepth={minDepth}
-            maxDepth={maxDepth}
-            side="left"
-          />
+          <ProbeChip key={r.tagId} reading={r} minDepth={minDepth} maxDepth={maxDepth} />
         ))}
         {moist.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -92,13 +86,7 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
       <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
         <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
         {temp.map((r) => (
-          <ProbeChip
-            key={r.tagId}
-            reading={r}
-            minDepth={minDepth}
-            maxDepth={maxDepth}
-            side="right"
-          />
+          <ProbeChip key={r.tagId} reading={r} minDepth={minDepth} maxDepth={maxDepth} />
         ))}
         {temp.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -110,17 +98,15 @@ function ProbeChip({
   reading,
   minDepth,
   maxDepth,
-  side,
 }: {
   reading: ProbeReading
   minDepth: number
   maxDepth: number
-  side: 'left' | 'right'
 }) {
   const top = depthToTopPct(reading.depthCm, minDepth, maxDepth)
   return (
     <div
-      className={`${s.probeChip} ${side === 'left' ? s.probeChipLeft : s.probeChipRight}`}
+      className={s.probeChip}
       style={{ top: `${top}%` }}
       data-testid={`probe-chip-${reading.tagId}`}
     >

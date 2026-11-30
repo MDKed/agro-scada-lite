@@ -172,26 +172,22 @@
 }
 
 .probeChip {
+  /* под линией уровня, выключка по центру колонки, единый размер */
   position: absolute;
-  transform: translateY(-50%);
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  width: 110px;
   max-width: 100%;
   padding: 5px 9px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--bg-surface) 88%, var(--brand-olive) 12%);
   border: 1px solid var(--border);
   white-space: nowrap;
-}
-
-.probeChipLeft {
-  right: 6px;
-  align-items: flex-end;
-}
-
-.probeChipRight {
-  left: 6px;
-  align-items: flex-start;
+  text-align: center;
 }
 
 .probeChipValue {
