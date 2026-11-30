@@ -172,11 +172,10 @@
 }
 
 .probeChip {
-  /* под линией уровня, выключка по центру колонки, единый размер */
+  /* центр фрейма — строго в середине зоны между линиями, по центру колонки */
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
-  margin-top: 10px;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;

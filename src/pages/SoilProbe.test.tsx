@@ -1,26 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { SoilProbe, depthToTopPct } from './SoilProbe'
+import { SoilProbe, levelTopPct, zoneCenterPct } from './SoilProbe'
 import type { SoilDepthTag } from './Soil3D'
 
 function tag(tagId: string, depthCm: number, unit = '%'): SoilDepthTag {
   return { tagId, depthCm, unit }
 }
 
-describe('depthToTopPct — глубина → позиция у зонда', () => {
-  it('минимальная глубина — верхнее кольцо, максимальная — нижнее', () => {
-    expect(depthToTopPct(10, 10, 60)).toBeCloseTo(20, 0)
-    expect(depthToTopPct(60, 10, 60)).toBeCloseTo(78, 0)
+describe('levelTopPct / zoneCenterPct — равные интервалы уровней', () => {
+  it('линии уровней идут с равным шагом (первая сверху, последняя снизу зонда)', () => {
+    const tops = [0, 1, 2, 3, 4].map((i) => levelTopPct(i, 5))
+    expect(tops[0]).toBeCloseTo(20, 0)
+    expect(tops[4]).toBeCloseTo(78, 0)
+    const gaps = tops.slice(1).map((t, i) => t - tops[i]!)
+    for (const g of gaps) expect(g).toBeCloseTo(tops[1]! - tops[0]!, 6)
   })
 
-  it('промежуточная глубина между кольцами', () => {
-    const mid = depthToTopPct(35, 10, 60)
-    expect(mid).toBeGreaterThan(20)
-    expect(mid).toBeLessThan(78)
+  it('фрейм — строго посередине своей зоны между линиями', () => {
+    const center0 = zoneCenterPct(0, 5)
+    expect(center0).toBeCloseTo((levelTopPct(0, 5) + levelTopPct(1, 5)) / 2, 6)
+    const center2 = zoneCenterPct(2, 5)
+    expect(center2).toBeCloseTo((levelTopPct(2, 5) + levelTopPct(3, 5)) / 2, 6)
   })
 
-  it('одна зона — середина зонда', () => {
-    expect(depthToTopPct(20, 20, 20)).toBeCloseTo(49, 0)
+  it('один уровень — середина зонда', () => {
+    expect(levelTopPct(0, 1)).toBeCloseTo(49, 0)
+    expect(zoneCenterPct(0, 1)).toBeCloseTo(49, 0)
   })
 })
 

@@ -8,7 +8,8 @@ import s from './post.module.css'
 /*
  * SoilProbe — вид «Текущие значения» поста с грунтовыми каналами:
  * фото зонда в центре, влажность слева, температура справа;
- * каждый показатель стоит на своей зоне измерения (глубина → доля высоты зонда).
+ * линии уровней идут с равным интервалом, фрейм показателя —
+ * строго посередине своей зоны между соседними линиями.
  */
 
 export interface ProbeReading {
@@ -29,11 +30,17 @@ export interface SoilProbeProps {
 const RING_TOP = 0.2
 const RING_BOTTOM = 0.78
 
-/** Глубина → вертикальная позиция у зонда: глубины датчиков распределяются между кольцами */
-export function depthToTopPct(depthCm: number, minDepth: number, maxDepth: number): number {
-  if (maxDepth <= minDepth) return ((RING_TOP + RING_BOTTOM) / 2) * 100
-  const k = (depthCm - minDepth) / (maxDepth - minDepth)
-  return (RING_TOP + k * (RING_BOTTOM - RING_TOP)) * 100
+/** Позиция линии уровня по номеру: уровни распределяются равномерно между кольцами зонда */
+export function levelTopPct(index: number, count: number): number {
+  if (count <= 1) return ((RING_TOP + RING_BOTTOM) / 2) * 100
+  return (RING_TOP + (index / (count - 1)) * (RING_BOTTOM - RING_TOP)) * 100
+}
+
+/** Середина зоны между линией уровня index и следующей (для последней — ниже линии на полинтервал) */
+export function zoneCenterPct(index: number, count: number): number {
+  if (count <= 1) return ((RING_TOP + RING_BOTTOM) / 2) * 100
+  const gap = (RING_BOTTOM - RING_TOP) / (count - 1)
+  return (RING_TOP + index * gap + gap / 2) * 100
 }
 
 export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
@@ -42,9 +49,6 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
     for (const v of values) if (v.tag_id) map.set(v.tag_id, v.value ?? null)
     return map
   }, [values])
-
-  const minDepth = Math.min(...[...moisture, ...temperature].map((t) => t.depthCm))
-  const maxDepth = Math.max(...[...moisture, ...temperature].map((t) => t.depthCm))
 
   const toReading = (t: SoilDepthTag): ProbeReading => ({
     tagId: t.tagId,
@@ -56,19 +60,20 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
   const moist = [...moisture].sort((a, b) => a.depthCm - b.depthCm).map(toReading)
   const temp = [...temperature].sort((a, b) => a.depthCm - b.depthCm).map(toReading)
 
-  // Уровни измерения (объединение глубин) — линии-разделители по всей ширине вида
+  // Уровни измерения (объединение глубин) — линии с равным интервалом по номеру уровня
   const levels = useMemo(
     () => [...new Set([...moisture, ...temperature].map((t) => t.depthCm))].sort((a, b) => a - b),
     [moisture, temperature],
   )
+  const levelIndex = useMemo(() => new Map(levels.map((d, i) => [d, i])), [levels])
 
   return (
     <div className={s.probeWrap} data-testid="soil-probe">
-      {levels.map((d) => (
+      {levels.map((d, i) => (
         <div
           key={`line${d}`}
           className={s.probeLevelLine}
-          style={{ top: `${depthToTopPct(d, minDepth, maxDepth)}%` }}
+          style={{ top: `${levelTopPct(i, levels.length)}%` }}
         >
           <span className={s.probeLevelLabel}>Уровень {d} см</span>
         </div>
@@ -76,7 +81,7 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
       <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
         <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
         {moist.map((r) => (
-          <ProbeChip key={r.tagId} reading={r} minDepth={minDepth} maxDepth={maxDepth} />
+          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
         ))}
         {moist.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -86,7 +91,7 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
       <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
         <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
         {temp.map((r) => (
-          <ProbeChip key={r.tagId} reading={r} minDepth={minDepth} maxDepth={maxDepth} />
+          <ProbeChip key={r.tagId} reading={r} levelIndex={levelIndex} levelCount={levels.length} />
         ))}
         {temp.length === 0 && <span className={s.probeNone}>—</span>}
       </div>
@@ -96,14 +101,15 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
 
 function ProbeChip({
   reading,
-  minDepth,
-  maxDepth,
+  levelIndex,
+  levelCount,
 }: {
   reading: ProbeReading
-  minDepth: number
-  maxDepth: number
+  levelIndex: Map<number, number>
+  levelCount: number
 }) {
-  const top = depthToTopPct(reading.depthCm, minDepth, maxDepth)
+  const idx = levelIndex.get(reading.depthCm) ?? 0
+  const top = zoneCenterPct(idx, levelCount)
   return (
     <div
       className={s.probeChip}
