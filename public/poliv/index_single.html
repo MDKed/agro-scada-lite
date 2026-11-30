@@ -2061,31 +2061,16 @@ function openMeteoModal(post) {
   };
   const F = (id, x, y, w) => meteoFrame(id, x, y, w);
   const svg = '<svg id="meteo-svg" viewBox="0 0 900 520">'
-    + '<line x1="450" y1="430" x2="450" y2="105" stroke="#5b4a3a" stroke-width="6"/>'
-    + '<rect x="440" y="400" width="46" height="30" rx="4" fill="#c9c2b6"/><text x="463" y="448" font-size="11" fill="#777" text-anchor="middle">логгер</text>'
-    + '<line x1="450" y1="150" x2="500" y2="168" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<rect x="500" y="160" width="60" height="76" rx="8" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
-    + [0,1,2,3,4].map(i => '<line x1="504" y1="' + (172 + i * 13) + '" x2="556" y2="' + (172 + i * 13) + '" stroke="#8a7f6f" stroke-width="2"/>').join("")
-    + '<g>'
-    + '<circle cx="450" cy="95" r="7" fill="#5b4a3a"/>'
-    + [0,120,240].map(a => { const r = (a * Math.PI / 180), cx = 450 + 26 * Math.cos(r), cy = 95 + 26 * Math.sin(r); return '<line x1="450" y1="95" x2="' + cx + '" y2="' + cy + '" stroke="#5b4a3a" stroke-width="3"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#7FA650"/>'; }).join("")
-    + '</g>'
-    + '<line x1="450" y1="120" x2="496" y2="108" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<path d="M496 100 L522 108 L496 116 Z" fill="#7FA650"/>'
-    + '<line x1="450" y1="215" x2="496" y2="230" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<circle cx="510" cy="236" r="14" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<circle cx="510" cy="236" r="6" fill="#E8B62A"/>'
-    + '<path d="M368 350 L392 350 L384 372 L376 372 Z" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<rect x="374" y="372" width="12" height="26" fill="none" stroke="#5b4a3a" stroke-width="3"/>'
-    + '<line x1="380" y1="350" x2="440" y2="392" stroke="#5b4a3a" stroke-width="3"/>'
+    /* фото реальной метеостанции (владелец, D-55); фон прозрачный */
+    + '<image href="meteo-station-alpha.png" x="300" y="20" width="300" height="450"/>'
     + '<g stroke="#9db08a" stroke-width="1.5" stroke-dasharray="5 4" fill="none">'
-    + '<polyline points="482,88 640,95"/>'
-    + '<polyline points="522,108 640,200"/>'
-    + '<polyline points="524,236 640,306"/>'
-    + '<polyline points="380,380 258,402"/>'
-    + '<polyline points="500,168 258,42"/>'
-    + '<polyline points="556,180 640,44"/>'
-    + '<polyline points="556,215 640,406"/>'
+    + '<polyline points="441,48 640,117"/>'   /* анемометр → сила ветра */
+    + '<polyline points="523,82 640,225"/>'   /* флюгер → направление ветра */
+    + '<polyline points="511,165 260,42"/>'   /* будка → температура */
+    + '<polyline points="511,175 640,72"/>'   /* будка → влажность */
+    + '<polyline points="511,229 640,333"/>'  /* пиранометр → радиация */
+    + '<polyline points="382,298 260,429"/>'  /* осадкомер → осадки */
+    + '<polyline points="452,430 640,429"/>'  /* логгер → точка росы */
     + '</g>'
     + F("t",    60,  12,  200)
     + F("rh",   640, 12,  200)
