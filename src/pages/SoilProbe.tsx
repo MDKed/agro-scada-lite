@@ -85,7 +85,9 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
           </div>
         ))}
         <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
-          <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
+          <span className={`${s.probeColTitle} ${s.probeColTitleLeft}`}>
+            {ru.soil3d.modeMoisture}
+          </span>
           {moist.map((r) => (
             <ProbeChip
               key={r.tagId}
@@ -100,7 +102,7 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
         <img className={s.probeImg} src={probeImg} alt={ru.postPage.probeAlt} loading="lazy" />
 
         <div className={s.probeCol} aria-label={ru.soil3d.modeTemp}>
-          <span className={s.probeColTitle}>{ru.soil3d.modeTemp}</span>
+          <span className={`${s.probeColTitle} ${s.probeColTitleRight}`}>{ru.soil3d.modeTemp}</span>
           {temp.map((r) => (
             <ProbeChip
               key={r.tagId}
