@@ -22,7 +22,7 @@ import { ChartWidget } from '@/widgets/Chart'
 import { formatNumber } from '@/widgets/quality'
 import ws from '@/widgets/widgets.module.css'
 import { soilTagsOf } from './soil3d-helpers'
-import { bsLabel, batteryText } from './post-helpers'
+import { batteryPercent, bsLabel, batteryText } from './post-helpers'
 import { SoilProbe } from './SoilProbe'
 import s from './post.module.css'
 
@@ -449,7 +449,10 @@ function ModemCard({ modem }: { modem: ModemT | undefined }) {
       <dl className={s.modemFacts}>
         <div>
           <dt>{ru.postPage.battery}</dt>
-          <dd>{batteryText(modem.bat_mv)}</dd>
+          <dd>
+            {batteryText(modem.bat_mv)}
+            {batteryPercent(modem.bat_mv) != null && ` (${batteryPercent(modem.bat_mv)}%)`}
+          </dd>
         </div>
         <div>
           <dt>{ru.postPage.snr}</dt>
