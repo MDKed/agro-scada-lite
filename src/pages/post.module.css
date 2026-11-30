@@ -352,10 +352,12 @@
 
 /* Крупный динамический показатель средней влажности / температуры слева от 3D-разреза */
 .soilAvgCard {
+  /* в нижнем левом углу фрейма, выключка по центру */
   position: absolute;
   left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
+  bottom: 14px;
+  align-items: center;
+  text-align: center;
   display: flex;
   flex-direction: column;
   gap: 6px;
