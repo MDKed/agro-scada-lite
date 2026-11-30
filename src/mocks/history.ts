@@ -75,7 +75,7 @@ export function valueAt(tagId: string, code: number, levelCm: number, ms: number
       // t грунта 8–12 °C, медленная; глубже — холоднее, разница соседних уровней 0,5–0,7 °C
       const depth = Math.abs(levelCm)
       // 0,6 °C на каждый следующий уровень зонда (10/20/30/45/60 см), чтобы соседние уровни отличались на 0,5–0,7 °C
-      const levelIdx = [10, 20, 30, 40, 60].indexOf(depth)
+      const levelIdx = [10, 20, 30, 40, 50].indexOf(depth)
       const gradient = levelIdx >= 0 ? levelIdx * 0.6 : (depth / 10) * 0.6
       return +(
         10 +

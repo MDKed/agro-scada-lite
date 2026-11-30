@@ -107,7 +107,7 @@ const PUMP_COORDS: ReadonlyArray<readonly [number, number]> = [
 ]
 
 /** 5 уровней влажности грунта по глубине (см) */
-const SOIL_MOISTURE_LEVELS = [-10, -20, -30, -40, -60] as const
+const SOIL_MOISTURE_LEVELS = [-10, -20, -30, -40, -50] as const
 
 export function displayName(code: number, level: number, no: number): string {
   const p = paramByCode(code)
