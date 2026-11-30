@@ -2063,22 +2063,22 @@ function openMeteoModal(post) {
   const svg = '<svg id="meteo-svg" viewBox="0 0 900 520">'
     /* фото реальной метеостанции (владелец, D-55); фон прозрачный */
     + '<image href="meteo-station-alpha.png" x="300" y="20" width="300" height="450"/>'
-    + '<g stroke="#9db08a" stroke-width="1.5" stroke-dasharray="5 4" fill="none">'
-    + '<polyline points="441,48 640,117"/>'   /* анемометр → сила ветра */
-    + '<polyline points="523,82 640,225"/>'   /* флюгер → направление ветра */
-    + '<polyline points="511,165 260,42"/>'   /* будка → температура */
-    + '<polyline points="511,175 640,72"/>'   /* будка → влажность */
-    + '<polyline points="511,229 640,333"/>'  /* пиранометр → радиация */
-    + '<polyline points="382,298 260,429"/>'  /* осадкомер → осадки */
-    + '<polyline points="452,430 640,429"/>'  /* логгер → точка росы */
+    + '<g stroke="#9db08a" stroke-width="2.5" stroke-dasharray="5 4" fill="none">'
+    + '<polyline points="441,48 640,41"/>'    /* анемометр → сила ветра (право, 1) */
+    + '<polyline points="523,82 640,117"/>'   /* флюгер → направление (право, 2) */
+    + '<polyline points="511,165 640,225"/>'  /* будка → влажность (право, 3) */
+    + '<polyline points="511,229 640,333"/>'  /* пиранометр → радиация (право, 4) */
+    + '<polyline points="452,430 640,429"/>'  /* логгер → точка росы (право, 5) */
+    + '<polyline points="511,158 260,41"/>'   /* будка → температура (лево, верх) */
+    + '<polyline points="382,298 260,429"/>'  /* осадкомер → осадки (лево, низ) */
     + '</g>'
-    + F("t",    60,  12,  200)
-    + F("rh",   640, 12,  200)
+    + F("wind", 640, 12,  200)
+    + F("dir",  640, 88,  200)
+    + F("rh",   640, 196, 200)
     + F("rad",  640, 304, 200)
-    + F("rain", 60,  400, 200)
-    + F("wind", 640, 88,  200)
-    + F("dir",  640, 196, 200)
     + F("td",   640, 400, 200)
+    + F("t",    60,  12,  200)
+    + F("rain", 60,  400, 200)
     + '</svg>';
   document.getElementById("meteo-body").innerHTML = svg;
   for (const k of Object.keys(vals)) {
