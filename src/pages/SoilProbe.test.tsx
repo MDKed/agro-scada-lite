@@ -26,7 +26,7 @@ describe('depthToTopPct — глубина → позиция у зонда', ()
 
 describe('SoilProbe — показания по зонам измерения', () => {
   it('влажность слева, температура справа, значение + глубина', () => {
-    render(
+    const { container } = render(
       <SoilProbe
         moisture={[tag('m1', 10), tag('m2', 20)]}
         temperature={[tag('t1', 10, '°C')]}
@@ -45,6 +45,8 @@ describe('SoilProbe — показания по зонам измерения', 
     expect(m1).toHaveTextContent('10 см')
     // нет данных — прочерк без выдуманного значения
     expect(screen.getByTestId('probe-chip-m2')).toHaveTextContent('—')
+    // линии-разделители: по одной на каждый уровень (10 и 20 см — общие для обоих видов)
+    expect(container.querySelectorAll('div[aria-hidden]')).toHaveLength(2)
   })
 
   it('колонка без каналов — прочерк-заглушка', () => {

@@ -56,8 +56,22 @@ export function SoilProbe({ moisture, temperature, values }: SoilProbeProps) {
   const moist = [...moisture].sort((a, b) => a.depthCm - b.depthCm).map(toReading)
   const temp = [...temperature].sort((a, b) => a.depthCm - b.depthCm).map(toReading)
 
+  // Уровни измерения (объединение глубин) — линии-разделители по всей ширине вида
+  const levels = useMemo(
+    () => [...new Set([...moisture, ...temperature].map((t) => t.depthCm))].sort((a, b) => a - b),
+    [moisture, temperature],
+  )
+
   return (
     <div className={s.probeWrap} data-testid="soil-probe">
+      {levels.map((d) => (
+        <div
+          key={`line${d}`}
+          className={s.probeLevelLine}
+          style={{ top: `${depthToTopPct(d, minDepth, maxDepth)}%` }}
+          aria-hidden
+        />
+      ))}
       <div className={s.probeCol} aria-label={ru.soil3d.modeMoisture}>
         <span className={s.probeColTitle}>{ru.soil3d.modeMoisture}</span>
         {moist.map((r) => (

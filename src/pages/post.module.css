@@ -109,6 +109,7 @@
 /* Зонд с показателями по зонам измерения (SoilProbe) */
 
 .probeWrap {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 10px;
@@ -116,6 +117,16 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 12px 14px;
+}
+
+/* Линия-разделитель уровня измерения — по всей ширине вида */
+.probeLevelLine {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 70%, var(--brand-olive) 30%);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .probeCol {
