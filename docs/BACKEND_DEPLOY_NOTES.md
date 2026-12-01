@@ -73,3 +73,33 @@ tags/current мгновенно отражает). Список unassigned по�
 
 Для приёмки D3 (09_INTEGRATION_CHECKLIST): цепочка «новый канал → неназначенные
 → привязка в UI → значение на посту» готова.
+
+## Дополнение 02.12 (день): tags/history + POST /posts + чистая перекалибровка каталога
+
+Найдена главная причина «фронтенд пустой, данных нет»: страницы постов и графики
+читают `GET /tags/history` — его на n8n не было вовсе. Реализовано:
+
+- **`GET /tags/history`** — raw/avg/min/max × step 15m/1h/1d (PG `date_bin`),
+  ответ Series[] `{tag_id, unit, points: [[iso, value, quality],…]}`. Проверен:
+  raw 48 ч (11 точек), agg 1h двумя тегами (11 бинов).
+- **`POST /posts`** — создание постов (RETURNING row_to_json). Проверен: созданы
+  3 поста (id 4/5/6: Пост 1 (apilot10), Пост 2 (apilot9), Пост 3 (a_pilot_3)).
+- **`GET /updates`** (был с 23.11) — проверен живым вызовом: server_ts + tags 723
+  (post_id заполнен) + commands/alarms/actuators/modems/base_stations/client_flags.
+
+Грабли PG (в дополнение к n8n-граблям выше):
+4. `CASE WHEN $N = '-' THEN NULL ELSE $N::double precision END` — НЕ работает:
+   тип параметра фиксируется кастомом и PG парсит '-'. Правильно:
+   `NULLIF($N,'-')::double precision`.
+5. Колонки CTE (`rng.agg`) вне GROUP BY запрещены даже если CTE — константа:
+   использовать прямые выражения от параметров ($4/$5 — константы, GROUP BY
+   не нужен).
+
+Перекалибровка каталога (чистый лист по запросу владельца): bindings и posts
+удалены, каналы → unassigned, затем всё пересоздано ТОЛЬКО через рабочие API
+(POST /posts ×3, POST /bindings ×16 по схеме «каналы модема → его пост»).
+Скрипты: `backend_agent/scripts/` (генераторы + фиксы, самодостаточные).
+
+Хвосты: poll-воркфлоу до сих пор пишет dev_eui='undefined' (ЭТЛ компенсирует);
+/tags/history лимит 8 ids на стороне UI; обновление фронта = пересборка + dist
+в /opt/vega/dashboard.
