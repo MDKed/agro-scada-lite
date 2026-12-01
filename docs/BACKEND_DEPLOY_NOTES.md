@@ -1,0 +1,51 @@
+# BACKEND_DEPLOY_NOTES — выкладка дашборда на сервер Клиента-1 (2026-12-02)
+
+Автор: агент ZCode (MDKed, через форк). Статус: **дашборд развёрнут и работает**.
+
+## Что где
+
+| Компонент | Адрес | Примечание |
+|---|---|---|
+| Дашборд (SPA) | `http://192.168.105.151/dash/` | LAN-only, HTTP; для PWA потом `tls internal` |
+| API | `http://192.168.105.151/webhook/*` | n8n webhook-узлы, header-auth сессиями |
+| Сервер бекенда | `azb@192.168.105.151` (host silicaanimus2) | ssh-ключ агента в authorized_keys |
+| Стек | `/opt/vega` (docker compose) | vega-n8n :5678, vega-postgres PG16, vega-bridge :8081, vega-proxy :80 |
+| Статика фронта | `/opt/vega/dashboard` | смонтирована в caddy как `/srv/dashboard` |
+| Caddyfile | `/opt/vega/proxy/Caddyfile` | LAN-вариант: `/webhook/*`→n8n, `/dash/*`→статика (SPA fallback), остальное 403 |
+| Креды | `/opt/vega/.secrets/` | n8n_api_key, dashboard_user.txt (login `dashboard`) |
+
+## ЭТЛ measurements → каталог (ДОБАВЛЕНО, в PG как функция `etl_ingest()`)
+
+Poll-воркфлоу пишет только `measurements` (сырьё). Функция `etl_ingest()` (idемпотентна,
+водяная метка `pipeline_state.name='etl'` + минутное перекрытие):
+- парсит П1-LIVE-записи (`records[].id=2`, hex 14 Б) из `decoded`;
+- апсертит `modems` (bat/margin/last_seen), `channels`, `tags` (формат
+  `<dev_eui>/<param>/<level>/<sensor>` — по контракту), `tag_values`
+  (UNIQUE tag_id+ts_measured);
+- **фолбэк dev_eui**: poll-воркфлоу пока пишет `dev_eui='undefined'` (мост
+  `/data_dedup` не отдаёт devEui в item'ах) — ЭТЛ резолвит по `decoded.id_dev`
+  (CASE по трём известным платам); надо чинить poll (см. ниже).
+
+Расписание: `/etc/cron.d/vega-etl` — раз в 5 мин `SELECT etl_ingest();`, лог
+`/opt/vega/etl.log`.
+
+## Каталог (сид 02.12)
+
+- Объект: «Золотая Балка» (id=1, был).
+- Посты: «Пост apilot10»/«apilot10» (post 1), «Пост apilot9» (2), «Пост a_pilot_3» (3).
+- 16 каналов → bindings с display_name из param_dict (добавлены коды 16=Направление
+  ветра °, 17=Температура листа °C).
+
+## Известные хвосты
+
+1. **Poll-воркфлоу**: `Сборка SQL` читает `d.devEui`, а `/data_dedup` item'ы этого
+   поля не содержат → в PG сыпется `'undefined'` (ЭТЛ компенсирует фолбэком).
+   Чинить: помечать devEui при фетче (Code node run-once-per-item c
+   `$('Реестр устройств').item`).
+2. **`dash_api_tags_current`**: `queryReplacement` РЕЖЕТ значение по запятым
+   (n8n-поведение) → `ids=a,b,c` превращался в `$1=a`. Исправлено 02.12: ids
+   передаются с `;`-разделителем, SQL `string_to_array($1,';')`.
+3. История до 27.11 в PG потеряна (откат БД при рестарте БС 28.11); бэкфилл
+   7-суточного буфера моста сделан (`/tmp/backfill.py` на сервере).
+4. БД Vega на БС 55.226 откатывается при КАЖДОМ рестарте БС (2 случая) — вопрос
+   техподдержке Веги.
