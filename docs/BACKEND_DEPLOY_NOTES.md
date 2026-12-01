@@ -49,3 +49,27 @@ Poll-воркфлоу пишет только `measurements` (сырьё). Фу�
    7-суточного буфера моста сделан (`/tmp/backfill.py` на сервере).
 4. БД Vega на БС 55.226 откатывается при КАЖДОМ рестарте БС (2 случая) — вопрос
    техподдержке Веги.
+
+## Дополнение 02.12 (утро): API привязки каналов — ЗАДЕЙСТВОВАН
+
+Реализованы через n8n API 13 воркфлоу (dash_api_posts/modems/channels/bindings,
+dash_api_settings_channels/param_dict/command_defs/alarm_defs/chains/actuators/
+client(+put), dash_api_object_put). Все — паттерн objects (session → SQL → 200/401).
+
+**Найденные грабли n8n (важно для будущих воркфлоу):**
+1. `queryReplacement` РЕЖЕТ значение по запятым (n8n-поведение) — ids=a,b,c
+   превращался в $1=a. Обход: разделитель `;` (в tag_id запятых нет).
+2. **Пустые значения ВЫКИДЫВАЮТСЯ из queryReplacement** → нумерация $N сдвигается
+   («there is no parameter $2»). Обход: пустое передавать как '-', в SQL
+   `NULLIF($N,'-')` / `$N = '-'`.
+3. `$json` в узле query = ВЫВОД ПРЕДЫДУЩЕГО узла (session-строка), не parse!
+   Доступ к query/body только через `$('parse request').first().json.…`.
+
+Каналы: статус `'assigned'` ставится POST /bindings автоматически (CTE st);
+seed-статусы синхронизированы с факт. привязками (16 assigned, 0 unassigned).
+POST /bindings проверен end-to-end (перепривязка канала 19 → пост 2 → пост 3,
+tags/current мгновенно отражает). Список unassigned пополняется ЭТЛ автоматически
+при появлении нового (dev, param, level, sensor).
+
+Для приёмки D3 (09_INTEGRATION_CHECKLIST): цепочка «новый канал → неназначенные
+→ привязка в UI → значение на посту» готова.
