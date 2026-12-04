@@ -13,7 +13,12 @@ import { useUiStore } from '@/state/ui'
 export function installUnauthorizedRedirect(router: DataRouter): void {
   setUnauthorizedHandler((requestPath) => {
     useUiStore.getState().setSimMode(false)
-    void router.navigate('/login', { state: { from: requestPath }, replace: true })
+    // requestPath — путь API-ЗАПРОСА (/updates?since=…, /channels…), а не UI-маршрут:
+    // переход на него после логина падает в error boundary (маршрута нет).
+    // Уважаем только известные UI-пути, остальное — на главную (фикс 04.12).
+    const uiPrefixes = ['/o/', '/alarms', '/charts', '/rules', '/schedules', '/audit', '/settings', '/more']
+    const from = uiPrefixes.some((pref) => requestPath.startsWith(pref)) ? requestPath : '/'
+    void router.navigate('/login', { state: { from }, replace: true })
   })
 }
 
