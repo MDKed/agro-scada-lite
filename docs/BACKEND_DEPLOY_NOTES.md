@@ -157,3 +157,13 @@ UNIQUE(tag_id, ts_measured). История дренажей a_pilot_3/apilot9 �
 
 Поток данных полностью автономен: модемы → БС → мост (автоответ времени) →
 poll (5 мин) → measurements → cron ЭТЛ (5 мин) → каталог → дашборд.
+
+## Дополнение 04.12: фикс «Unexpected Application Error! 404 Not Found» после логина
+
+Воспроизведено владельцем: сессия истекает (~8 ч), опрос /updates получает 401,
+`installUnauthorizedRedirect` сохранял в `state.from` ПУТЬ API-ЗАПРОСА
+(`/updates?since=1970-…`), после повторного входа роутер вёл на `/dash/updates`
+— маршрута нет → error boundary «404 Not Found».
+Фикс (router.tsx): `from` уважается только для UI-префиксов (/o/, /alarms,
+/charts, /rules, /schedules, /audit, /settings, /more), иначе → '/'.
+Прод-сборка обновлена 04.12 (предыдущий dist — /opt/vega/dashboard_prev).
