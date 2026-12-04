@@ -1,0 +1,93 @@
+# vega-kit client1: LAN-only (:80). API дашборда + статика дашборда, остальное 403.
+#
+# /webhook/* — n8n. Особенности:
+#  1) n8n (проверено на 2.48.7) НЕ матчит параметры пути вебхука (PUT /posts/5 → 404).
+#     Фронт ходит по контракту (/objects/{id}, /posts/{id} …), поэтому такие маршруты
+#     переписываются здесь в плоские вебхуки + ?id= (воркфлоу: objects-update, posts-update,
+#     dashboards-update, alarms-ack — генератор backend_agent/scripts/gen_api_workflows.py).
+#  2) Мутации без бекенда (правила/расписания/команды/исполнители) — честный 501 JSON
+#     вместо «сырого» 404 n8n. GET этих разделов проходит в n8n и отвечает из таблиц.
+#
+# ВАЖНО о порядке директив: Caddy упорядочивает директивы верхнего уровня по своему порядку
+# (handle идёт РАНЬШЕ route). Поэтому всё /webhook/* лежит внутри `handle`, а линейный
+# порядок (rewrite → respond → reverse_proxy) задаёт вложенный `route`. Конфиг с top-level
+# `route /webhook/*` рядом с catch-all `handle { respond 403 }` отвечает 403 на весь API.
+#
+# Статика /dash/* — оверлей-выкладка (старые хэш-ассеты не удалять: живые SW-оболочки).
+# /dash/tiles/… — офлайн-тайлы подложки карты (fetch_offline_tiles.py на ПК с интернетом →
+# копируются в /opt/vega/dashboard/tiles).
+:80 {
+	handle /webhook/* {
+		route {
+			# --- маршруты контракта с параметром пути → плоский вебхук + ?id=
+			@r_obj {
+				method PUT
+				path_regexp r_obj ^/webhook/objects/([0-9]+)$
+			}
+			rewrite @r_obj /webhook/objects-update?id={re.r_obj.1}
+
+			@r_post {
+				method PUT
+				path_regexp r_post ^/webhook/posts/([0-9]+)$
+			}
+			rewrite @r_post /webhook/posts-update?id={re.r_post.1}
+
+			@r_dash {
+				method PUT
+				path_regexp r_dash ^/webhook/dashboards/([0-9]+)$
+			}
+			rewrite @r_dash /webhook/dashboards-update?id={re.r_dash.1}
+
+			@r_aack {
+				method POST
+				path_regexp r_aack ^/webhook/alarms/([0-9]+)/ack$
+			}
+			rewrite @r_aack /webhook/alarms-ack?id={re.r_aack.1}
+
+			# --- мутации без бекенда: 501 с понятным кодом вместо 404 n8n
+			@notimpl {
+				method POST PUT
+				path /webhook/rules /webhook/rules/* /webhook/schedules /webhook/schedules/* /webhook/commands* /webhook/actuators/*
+			}
+			header @notimpl Content-Type application/json
+			respond @notimpl `{"error":{"code":"NOT_IMPLEMENTED","message":"Раздел ещё не подключён к бекенду: правила, расписания, команды и исполнители в разработке"}}` 501
+
+			reverse_proxy n8n:5678
+		}
+	}
+
+	@dashnoslash path /dash
+	redir @dashnoslash /dash/ 301
+
+	handle /dash/* {
+		route {
+			uri strip_prefix /dash
+			root * /srv/dashboard
+
+			# Длительный кэш — только СУЩЕСТВУЮЩИМ тайлам (матчер file): заголовок на 404 закэшировал бы
+			# «тайла нет» на неделю, а кэш тайлов дополняется (04.12 — уже дважды).
+			# Всё внутри route: линейный порядок strip_prefix → root → матчер file → header.
+			@tiles {
+				path /tiles/*
+				file
+			}
+			header @tiles Cache-Control "public, max-age=604800"
+
+			# Тайлы, подложки и чанки — БЕЗ SPA-fallback: отсутствующий файл = честный 404.
+			# С fallback браузер получает index.html (200) под именем картинки/чанка и держит
+			# его в кэше (04.12: так «залипли» 2 тайла, которых ещё не было на сервере).
+			@static path /tiles/* /map/* /assets/*
+			handle @static {
+				file_server
+			}
+			handle {
+				try_files {path} /index.html
+				file_server
+			}
+		}
+	}
+
+	handle {
+		respond 403
+	}
+}

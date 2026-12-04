@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # 1) фикс POST /posts: NULLIF вместо CASE (PG кастует параметр до CASE -> '-'
 #    ломал ::double precision); 2) создание 3 постов; 3) привязка 16 каналов.
-import json, urllib.request
+import json, os, urllib.request
 
 N8N = "http://127.0.0.1:5678/api/v1"
 KEY = open("/tmp/n8n_api_key").read().strip()
@@ -35,7 +35,9 @@ def call(method, path, payload, token):
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
-TOKEN = call("POST", "auth/login", {"login": "dashboard", "password": "SijepB73ustz/No/JlVxCHBs"}, "")["token"]
+# пароль — ТОЛЬКО через переменную окружения (DASH_PW='…' sudo -E python3 - < …);
+# в репозиторий не записывать: репо и форк публичные
+TOKEN = call("POST", "auth/login", {"login": "dashboard", "password": os.environ["DASH_PW"]}, "")["token"]
 
 posts = [
     {"object_id": 1, "name": "Пост 1 (apilot10)", "plot_name": "apilot10"},
