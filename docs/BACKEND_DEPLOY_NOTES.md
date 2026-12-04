@@ -167,3 +167,19 @@ poll (5 мин) → measurements → cron ЭТЛ (5 мин) → каталог �
 Фикс (router.tsx): `from` уважается только для UI-префиксов (/o/, /alarms,
 /charts, /rules, /schedules, /audit, /settings, /more), иначе → '/'.
 Прод-сборка обновлена 04.12 (предыдущий dist — /opt/vega/dashboard_prev).
+
+## Дополнение 04.12 (выкладка фронтенда: НЕ удалять старые ассеты)
+
+Инцидент: после «чистой» выкладки (rm -rf dashboard/* + новый dist) у владельца
+пañí «Failed to fetch dynamically imported module: ObjectPage-*.js» — браузер
+держит СТАРУЮ оболочку (service worker precache), старая оболочка лениво грузит
+старые хэш-ассеты, которых на сервере больше нет.
+
+ПРАВИЛЬНАЯ выкладка (наложение, без удаления):
+```
+cp -rn /opt/vega/dashboard_prev/assets/* /opt/vega/dashboard/assets/   # вернуть старые
+tar xzf new_dist.tar.gz -C /opt/vega/dashboard                          # новый dist ПОЗАДь
+```
+Хэш-имена Vite ⇒ конфликтов нет; index.html/sw.js/manifest перезаписываются
+новыми, старые чанки остаются для живых SW-оболочек. Прореживать старые чанки
+можно через несколько дней (когда все клиенты забрали новый SW).
