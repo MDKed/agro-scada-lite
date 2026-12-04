@@ -1,15 +1,17 @@
-import { useState, type ReactNode } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
 import type { components } from '@/api/types.gen'
 import {
+  useAllChannels,
   useCreateBinding,
   useSettingsSection,
   useUnassignedChannels,
   useUpdateClientSettings,
   useUpdateObject,
 } from '@/api/endpoints/settings'
-import { useObjects, usePosts } from '@/api/endpoints/objects'
 import { useModems } from '@/api/endpoints/modems'
+import { useObjects, usePosts } from '@/api/endpoints/objects'
+import { useTagValues } from '@/api/endpoints/tags'
 import { ru } from '@/i18n/ru'
 import { useUiStore } from '@/state/ui'
 import {
@@ -22,6 +24,8 @@ import {
   type RegistryStatus,
   type TemplatePropertyDef,
 } from '@/state/objectCatalog'
+import { modemsOfPost } from './map-helpers'
+import { EquipmentChannelsTab, EquipmentModemsTab } from './EquipmentTabs'
 import {
   channelBindingInfo,
   channelLiveValue,
@@ -33,27 +37,31 @@ import {
 import s from './settings.module.css'
 
 /*
- * Настройки (3 укрупнённые вкладки):
+ * Настройки (4 укрупнённые вкладки):
  * 1. «Справочник шаблонов» — строчный иерархический справочник в стиле 1С (папки + элементы + текстовые свойства);
  * 2. «Учёт объектов» — Реестр объектов хозяйства | Привязка каналов | Посты;
- * 3. «Работа объектов» — Команды | Тревоги | Оповещения | Симулятор.
+ * 3. «Оборудование» — Модемы | Каналы и датчики: инвентарь всего, что зарегистрировано на сервере;
+ * 4. «Работа объектов» — Команды | Тревоги | Оповещения | Симулятор.
  */
 
 type ObjectT = components['schemas']['Object']
 type ChannelT = components['schemas']['Channel']
+type TagValueT = components['schemas']['TagValue']
 type CommandDefT = components['schemas']['CommandDef']
 type ActuatorT = components['schemas']['Actuator']
 type AlarmDefT = Record<string, unknown>
 type ChainT = Record<string, unknown>
 type NotifyChannelT = { id: number; type?: string; address?: string; enabled?: boolean }
 
-type MainTab = 'templates' | 'accounting' | 'operations'
+type MainTab = 'templates' | 'accounting' | 'equipment' | 'operations'
 type AccountingSubTab = 'objects' | 'binding' | 'posts'
+type EquipmentSubTab = 'modems' | 'channels'
 type OperationsSubTab = 'commands' | 'alarms' | 'notify' | 'simulator'
 
 const MAIN_TABS: readonly [MainTab, string][] = [
   ['templates', 'Справочник шаблонов'],
   ['accounting', 'Учёт объектов'],
+  ['equipment', 'Оборудование'],
   ['operations', 'Работа объектов'],
 ]
 
@@ -61,6 +69,11 @@ const ACCOUNTING_SUBTABS: readonly [AccountingSubTab, string][] = [
   ['objects', 'Реестр объектов'],
   ['binding', ru.settings.tabBinding],
   ['posts', 'Посты'],
+]
+
+const EQUIPMENT_SUBTABS: readonly [EquipmentSubTab, string][] = [
+  ['modems', 'Модемы'],
+  ['channels', 'Каналы и датчики'],
 ]
 
 const OPERATIONS_SUBTABS: readonly [OperationsSubTab, string][] = [
@@ -79,20 +92,28 @@ const STATUS_LABELS: Record<RegistryStatus, string> = {
 function resolveInitialTabs(section?: string): {
   main: MainTab
   acc: AccountingSubTab
+  eq: EquipmentSubTab
   ops: OperationsSubTab
 } {
-  if (section === 'templates') return { main: 'templates', acc: 'objects', ops: 'commands' }
-  if (section === 'binding') return { main: 'accounting', acc: 'binding', ops: 'commands' }
-  if (section === 'posts') return { main: 'accounting', acc: 'posts', ops: 'commands' }
+  if (section === 'templates')
+    return { main: 'templates', acc: 'objects', eq: 'modems', ops: 'commands' }
+  if (section === 'binding')
+    return { main: 'accounting', acc: 'binding', eq: 'modems', ops: 'commands' }
+  if (section === 'posts')
+    return { main: 'accounting', acc: 'posts', eq: 'modems', ops: 'commands' }
+  if (section === 'equipment')
+    return { main: 'equipment', acc: 'objects', eq: 'modems', ops: 'commands' }
+  if (section === 'channels')
+    return { main: 'equipment', acc: 'objects', eq: 'channels', ops: 'commands' }
   if (
     section === 'commands' ||
     section === 'alarms' ||
     section === 'notify' ||
     section === 'simulator'
   ) {
-    return { main: 'operations', acc: 'objects', ops: section }
+    return { main: 'operations', acc: 'objects', eq: 'modems', ops: section }
   }
-  return { main: 'accounting', acc: 'objects', ops: 'commands' }
+  return { main: 'accounting', acc: 'objects', eq: 'modems', ops: 'commands' }
 }
 
 export function SettingsPage() {
@@ -100,9 +121,21 @@ export function SettingsPage() {
   const init = resolveInitialTabs(section)
   const [mainTab, setMainTab] = useState<MainTab>(init.main)
   const [accTab, setAccTab] = useState<AccountingSubTab>(init.acc)
+  const [eqTab, setEqTab] = useState<EquipmentSubTab>(init.eq)
   const [opsTab, setOpsTab] = useState<OperationsSubTab>(init.ops)
   const [preselectTemplateId, setPreselectTemplateId] = useState<string | null>(null)
   const simMode = useUiStore((st) => st.simMode)
+
+  // Переход по ссылке между разделами с самой страницы настроек (например, «привязать →»
+  // из Оборудования, «НАСТРОЙКИ» в боковом меню): маршрут /settings/* тот же, страница не
+  // перемонтируется, и useState(init.*) остался бы прежним — вкладки следуют за адресом
+  useEffect(() => {
+    const t = resolveInitialTabs(section)
+    setMainTab(t.main)
+    setAccTab(t.acc)
+    setEqTab(t.eq)
+    setOpsTab(t.ops)
+  }, [section])
 
   function handleUseTemplate(templateId: string) {
     setPreselectTemplateId(templateId)
@@ -155,6 +188,27 @@ export function SettingsPage() {
           )}
           {accTab === 'binding' && <BindingTab />}
           {accTab === 'posts' && <PostsTab />}
+        </>
+      )}
+
+      {mainTab === 'equipment' && (
+        <>
+          <div className={s.subtabs} role="tablist" aria-label="Оборудование">
+            {EQUIPMENT_SUBTABS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={eqTab === key}
+                className={eqTab === key ? s.subtabActive : s.subtab}
+                onClick={() => setEqTab(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {eqTab === 'modems' && <EquipmentModemsTab />}
+          {eqTab === 'channels' && <EquipmentChannelsTab />}
         </>
       )}
 
@@ -935,28 +989,75 @@ function ObjectsTab({
   )
 }
 
-/** 2.3. Учёт объектов → Посты и координаты на сцене */
+/** 2.3. Учёт объектов → Посты: модемы, позиция на карте (меняется на самой карте —
+ *  перетаскивание маркера, PUT /posts/{id}) и позиция в 3D-сцене (только чтение). */
 function PostsTab() {
   const { data: posts } = usePosts()
+  const { data: modems } = useModems()
+  const { data: channels } = useAllChannels()
+  const tagIds = (channels ?? []).map((c) => c.tag_id).filter((t): t is string => Boolean(t))
+  const { data: current } = useTagValues(tagIds, 60_000)
   return (
     <div className={s.card}>
-      <h2 className={s.stepTitle}>{ru.settings.colScene}</h2>
+      <h2 className={s.stepTitle}>Посты</h2>
+      <p className={s.hint}>
+        Позиция поста на карте задаётся на вкладке «Карта» страницы объекта: перетащите маркер или
+        нажмите «Разместить» в списке постов.
+      </p>
       <table className={s.table}>
         <thead>
           <tr>
             <th>{ru.settings.colName}</th>
+            <th>Модемы</th>
+            <th>{ru.settings.colCoords}</th>
             <th>{ru.settings.colScene}</th>
+            <th aria-label="Действия" />
           </tr>
         </thead>
         <tbody>
-          {(posts ?? []).map((p) => (
-            <tr key={p.id}>
-              <td>{p.name}</td>
-              <td className={s.hint}>
-                {p.scene_x ?? '—'}, {p.scene_y ?? '—'} · {ru.settings.sceneReadOnly}
-              </td>
-            </tr>
-          ))}
+          {(posts ?? []).map((p) => {
+            const euis = new Set(modemsOfPost(p.id ?? -1, (current ?? []) as TagValueT[]))
+            const own = (modems ?? []).filter((m) => m.dev_eui != null && euis.has(m.dev_eui))
+            return (
+              <tr key={p.id} data-testid="post-row">
+                <td>
+                  <strong>{p.name}</strong>
+                  {p.plot_name && <div className={s.policyHint}>{p.plot_name}</div>}
+                </td>
+                <td>
+                  {own.length === 0 ? (
+                    <span className={s.hint}>не привязан</span>
+                  ) : (
+                    <div className={s.propTags}>
+                      {own.map((m) => (
+                        <span key={m.dev_eui} className={s.propTag}>
+                          {m.dev_name ?? m.dev_eui}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td className={s.hint}>
+                  {p.lat != null && p.lon != null
+                    ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`
+                    : 'не размещён на карте'}
+                </td>
+                <td className={s.hint}>
+                  {p.scene_x ?? '—'}, {p.scene_y ?? '—'}
+                  <div className={s.policyHint}>
+                    {p.scene_x == null && p.scene_y == null
+                      ? '3D-сцена строится по координатам карты'
+                      : ru.settings.sceneReadOnly}
+                  </div>
+                </td>
+                <td className={s.actionCell}>
+                  <Link className={s.btn} to={`/o/${p.object_id ?? 1}`}>
+                    на карте →
+                  </Link>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>

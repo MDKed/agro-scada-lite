@@ -204,6 +204,9 @@ export function buildChartOption(
   thresholds: WidgetThreshold[],
 ): EChartsCoreOption {
   const units = [...new Set(series.map((sr) => sr.unit).filter(Boolean))].slice(0, 2)
+  // без серий (история ещё грузится — первый кадр страницы) осей Y нет, и echarts 6.1 падает
+  // на «ось X без Y» с inside-dataZoom (reading 'group'): одна пустая ось держит сетку корректной
+  const axisUnits: string[] = units.length > 0 ? units : ['']
   return {
     animationDuration: 250,
     color: SERIES_COLORS,
@@ -229,7 +232,7 @@ export function buildChartOption(
       axisLabel: { color: '#6E6A63', fontSize: 11, hideOverlap: true },
       splitLine: { show: false },
     },
-    yAxis: units.map((u, i) => ({
+    yAxis: axisUnits.map((u, i) => ({
       type: 'value',
       name: u || undefined,
       nameTextStyle: { color: AXIS_COLORS[i], fontSize: 11, padding: [0, 0, 4, 0] },

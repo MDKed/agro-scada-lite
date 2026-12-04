@@ -1,0 +1,365 @@
+/* Функциональная карта объекта (Leaflet) — вкладка «Карта» (замена iframe офлайн-планировщика, D-49) */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: 0 0 var(--space-2);
+}
+
+.placeHint,
+.flashOk,
+.flashErr {
+  font-size: var(--font-size-xs);
+}
+
+.flashOk {
+  color: var(--actuator-on);
+}
+
+.flashErr {
+  color: var(--alarm-p1, #c62828);
+}
+
+.windowBtn,
+.btn,
+.link {
+  font: inherit;
+  font-size: var(--font-size-xs);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.windowBtn {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.windowBtn:hover,
+.btn:hover,
+.link:hover {
+  border-color: var(--brand-olive);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.wrap {
+  /* высота как у прежнего iframe (710), но не больше окна: карта не требует прокрутки страницы */
+  height: calc(100vh - 270px);
+  min-height: 480px;
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--bg-surface);
+  position: relative;
+}
+
+.map {
+  flex: 1;
+  min-width: 0;
+}
+
+.wrap :global(.leaflet-container) {
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  background: #a9c1d6;
+}
+
+/* окошко слоёв лежит внутри контейнера карты; z-index 650 — ниже popup-слоя Leaflet (700),
+   но выше маркеров (600): окно поста никогда не прячется под панелью */
+.layers {
+  position: absolute;
+  z-index: 650;
+  left: 10px;
+  top: 10px;
+  background: var(--bg-surface);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  padding: 6px 10px 8px;
+  font-size: var(--font-size-xs);
+  max-height: calc(100% - 20px);
+  overflow: auto;
+}
+
+/* заголовок = кнопка свернуть/развернуть */
+.layersHead {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0 var(--space-1);
+  min-height: var(--touch-min);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.layers hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+}
+
+.layers label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 2px 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.layers .inline {
+  gap: 4px;
+}
+
+.select {
+  font: inherit;
+  font-size: var(--font-size-xs);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 4px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.postIcon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+}
+
+.zoneLabel {
+  font-size: 11px;
+  color: #1b5e20;
+  font-weight: 600;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.sideToggle {
+  position: absolute;
+  z-index: 900;
+  right: 300px;
+  top: 10px;
+  width: 26px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.sideToggle[aria-expanded='false'] {
+  right: 0;
+  border-radius: 0 6px 6px 0;
+  border-right: 1px solid var(--border);
+  border-left: none;
+}
+
+.side {
+  width: 300px;
+  flex: none;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-surface);
+}
+
+.sideHead {
+  padding: 10px 12px 6px;
+  font-weight: 600;
+}
+
+.list {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.hintPad {
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--bg-sunken);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--brand-olive);
+  outline-offset: -2px;
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.rowMeta {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+
+.sideFoot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-xs);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* popup поста (React-корень внутри Leaflet) */
+.pop {
+  font-size: var(--font-size-xs);
+  min-width: 220px;
+}
+
+.popMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  margin: 4px 0 6px;
+}
+
+.popList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.popRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.popActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* кнопки popup: «Снять с карты» (popBtn) и акцентная «Открыть пост» (popBtn + popLink) */
+.popBtn {
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.popBtn:hover {
+  color: var(--brand-olive-dark);
+  border-color: var(--brand-olive);
+}
+
+.popBtn.popLink {
+  border-color: transparent;
+  background: none;
+  color: var(--brand-olive-dark);
+  padding-left: 0;
+}
+
+.popBtn.popLink:hover {
+  text-decoration: underline;
+}
+
+/* узкие экраны: список постов сворачивается кнопкой, слои — компактнее */
+@media (max-width: 760px) {
+  .wrap {
+    height: calc(100vh - 240px);
+  }
+
+  .side {
+    position: absolute;
+    z-index: 900;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(300px, 85%);
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.25);
+  }
+
+  .layers {
+    max-width: 60%;
+  }
+}

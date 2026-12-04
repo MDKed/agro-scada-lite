@@ -11,7 +11,14 @@ import { iso, mulberry32 } from './util'
 // берём строгие формы через Required
 type Obj = Required<components['schemas']['Object']>
 export type PostT = Required<components['schemas']['Post']>
-type ModemT = Required<components['schemas']['Modem']>
+// fw_version/id_dev/channels_* (контракт 04.12.2026) в моке не хранятся — /modems досчитывает
+// id_dev и счётчики каналов на лету; last_seen в моке всегда известен (в реальном API бывает null)
+type ModemT = Required<
+  Omit<
+    components['schemas']['Modem'],
+    'fw_version' | 'id_dev' | 'channels_assigned' | 'channels_unassigned' | 'last_seen'
+  >
+> & { last_seen: string }
 type ChannelT = Required<components['schemas']['Channel']>
 type BindingT = Required<components['schemas']['Binding']>
 type ActuatorT = Required<components['schemas']['Actuator']>

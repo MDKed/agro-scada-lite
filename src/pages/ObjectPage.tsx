@@ -11,7 +11,6 @@ import { useObjects } from '@/api/endpoints/objects'
 import { useTagValues } from '@/api/endpoints/tags'
 import { ru } from '@/i18n/ru'
 import { DashboardView } from './ObjectDashboard'
-import { PolivFrame } from './PolivFrame'
 import { buildCatalog, linkStatusOf, objectTypeLabel } from './overview-helpers'
 import { ScenePostPanel } from './ScenePostPanel'
 import type { WidgetConfig } from '@/widgets/types'
@@ -22,6 +21,9 @@ const Scene3DLazy = lazy(() =>
   import('./ObjectScene3D').then((m) => ({ default: m.ObjectScene3D })),
 )
 
+// Карта лениво: Leaflet + слои — в отдельном чанке, нужен только на вкладке «Карта»
+const ObjectMapLazy = lazy(() => import('./ObjectMap').then((m) => ({ default: m.ObjectMap })))
+
 /*
  * Страница объекта (05 §3): переключатель вида [3D-сцена][Дашборд][Карта]
  * (по умолчанию 3D при WebGL, иначе дашборд; fallback без WebGL),
@@ -31,6 +33,7 @@ const Scene3DLazy = lazy(() =>
 type PostT = components['schemas']['Post']
 type ChannelT = components['schemas']['Channel']
 type TagValueT = components['schemas']['TagValue']
+type ModemT = components['schemas']['Modem']
 
 type ViewMode = '3d' | 'dashboard' | 'map'
 
@@ -215,7 +218,16 @@ export function ObjectPage() {
         </Suspense>
       )}
 
-      {currentView === 'map' && <PolivFrame />}
+      {currentView === 'map' && (
+        <Suspense fallback={<p>{ru.widgets.noData}</p>}>
+          <ObjectMapLazy
+            objectId={id}
+            posts={(posts ?? []) as PostT[]}
+            current={(current ?? []) as TagValueT[]}
+            modems={(modems ?? []) as ModemT[]}
+          />
+        </Suspense>
+      )}
 
       {currentView === 'dashboard' && (
         <DashboardView

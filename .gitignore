@@ -19,5 +19,9 @@ test-results/
 *.tsbuildinfo
 .DS_Store
 
+# Офлайн-тайлы подложки карты: качаются tools/fetch_offline_tiles.py на ПК с интернетом
+# (≈2400 файлов / 34 МБ) и выкладываются на сервер вместе с dist — в git не храним
+public/tiles/
+
 # Демо-деплой ZCode Sites
 .zcode-site/

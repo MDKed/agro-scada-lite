@@ -55,23 +55,28 @@ test('объект: конструктор добавляет виджет и с
   await expect(page.getByText('Тестовая лампа').first()).toBeVisible()
 })
 
-test('объект: встроенный модуль полива (D-49)', async ({ page }) => {
+test('объект: функциональная карта на вкладке «Карта» (Leaflet, посты из API)', async ({
+  page,
+}) => {
   await login(page)
   await page.goto('/o/1')
   await page.getByRole('tab', { name: 'Карта' }).click()
-  // iframe модуля (тот же origin — содержимое доступно)
-  const frame = page.frameLocator('iframe[title="Карта"]')
-  await expect(frame.locator('#map')).toBeVisible({ timeout: 15_000 })
-  // Leaflet внутри модуля поднялся (чертёж/тайлы)
-  await expect(frame.locator('.leaflet-container')).toBeVisible()
+  // Leaflet-карта поднялась в самом приложении (раньше здесь был iframe модуля полива, D-49)
+  await expect(page.getByTestId('object-map').locator('.leaflet-container')).toBeVisible({
+    timeout: 15_000,
+  })
+  // маркеры постов — из GET /posts (у мока все посты с координатами)
+  await expect(page.getByTestId('map-post').first()).toBeVisible({ timeout: 15_000 })
 })
 
-test('объект: «В окне» открывает модуль в отдельном окне (D-50)', async ({ page }) => {
+test('объект: «Планировщик полива» открывает офлайн-редактор в отдельном окне', async ({
+  page,
+}) => {
   await login(page)
   await page.goto('/o/1')
   await page.getByRole('tab', { name: 'Карта' }).click()
   const popupPromise = page.waitForEvent('popup')
-  await page.getByRole('button', { name: /В окне/ }).click()
+  await page.getByRole('button', { name: /Планировщик полива/ }).click()
   const popup = await popupPromise
   expect(popup.url()).toContain('/poliv/index_single.html')
 })

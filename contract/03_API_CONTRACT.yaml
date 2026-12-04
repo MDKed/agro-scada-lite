@@ -24,7 +24,9 @@ components:
         error:
           type: object
           properties:
-            code: { type: string, enum: [UNAUTHORIZED, NOT_FOUND, VALIDATION, MODE_MANUAL, DURATION_OVER_MAX, DURATION_REQUIRED, NOT_APPROVED, ALREADY_FINAL, RATE_LIMIT] }
+            # NOT_IMPLEMENTED (04.12.2026): мутации без бекенда (правила/расписания/команды/исполнители) —
+            # шлюз отвечает 501 с этим кодом, чтобы UI показывал понятный текст, а не «HTTP 404»
+            code: { type: string, enum: [UNAUTHORIZED, NOT_FOUND, VALIDATION, MODE_MANUAL, DURATION_OVER_MAX, DURATION_REQUIRED, NOT_APPROVED, ALREADY_FINAL, RATE_LIMIT, NOT_IMPLEMENTED] }
             message: { type: string, example: "Максимум 4 ч" }
     Quality: { type: string, enum: [good, stale, offline, out_of_range, sensor_error, sim] }
     LinkStatus: { type: string, enum: [online, stale, offline] }
@@ -34,7 +36,7 @@ components:
         id: { type: integer }
         farm_id: { type: integer }
         name: { type: string, example: "Насосная-1" }
-        object_type: { type: string, enum: [vineyard, orchard, greenhouse, pump_station, field, other] }
+        object_type: { type: string, enum: [vineyard, orchard, greenhouse, pump_station, field, meteo, other] }
         lat: { type: number }
         lon: { type: number }
         tz: { type: string, example: Europe/Moscow }
@@ -45,8 +47,8 @@ components:
         object_id: { type: integer }
         name: { type: string, example: "Пост 3" }
         plot_name: { type: string, example: "Участок Б" }
-        lat: { type: number }
-        lon: { type: number }
+        lat: { type: number, nullable: true }
+        lon: { type: number, nullable: true }
         scene_x: { type: number, nullable: true }
         scene_y: { type: number, nullable: true }
         worst_status: { type: string, enum: [ok, warn, alarm, offline] }
@@ -58,11 +60,15 @@ components:
         object_id: { type: integer }
         lorawan_class: { type: string, enum: [A, C] }
         uplink_interval_s: { type: integer, example: 900 }
+        fw_version: { type: string, nullable: true }
+        id_dev: { type: integer, nullable: true, description: "Внутренний id устройства в кадре (id_dev конверта A_Pilot) — соответствие EUI" }
         bat_mv: { type: integer, nullable: true }
         margin_db: { type: number, nullable: true }
         receptions: { type: object, additionalProperties: { type: object, properties: { rssi: { type: number }, snr: { type: number } } } }
-        last_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time, nullable: true }
         link_status: { $ref: '#/components/schemas/LinkStatus' }
+        channels_assigned: { type: integer, description: "Каналы модема с активной привязкой" }
+        channels_unassigned: { type: integer, description: "Каналы модема без привязки" }
     Channel:
       type: object
       properties:
@@ -250,6 +256,17 @@ paths:
     post:
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
       responses: { '201': { description: Создано, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } } }
+  /posts/{id}:
+    put:
+      description: |
+        Изменение поста (BR-FE-9, реализовано 04.12.2026): name, plot_name, lat, lon, scene_x, scene_y.
+        Переданы могут быть только изменяемые поля; lat/lon = null снимает позицию с карты.
+        Пишет запись в журнал (audit_log, событие post.update).
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+        '404': { description: Пост не найден, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /modems:
     get:
       parameters: [{ name: object_id, in: query, schema: { type: integer } }]

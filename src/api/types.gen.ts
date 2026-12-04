@@ -225,6 +225,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Изменение поста (BR-FE-9, реализовано 04.12.2026): name, plot_name, lat, lon, scene_x, scene_y.
+         *     Переданы могут быть только изменяемые поля; lat/lon = null снимает позицию с карты.
+         *     Пишет запись в журнал (audit_log, событие post.update).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Post"];
+                    };
+                };
+                /** @description Пост не найден */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modems": {
         parameters: {
             query?: never;
@@ -1284,7 +1339,7 @@ export interface components {
         Error: {
             error?: {
                 /** @enum {string} */
-                code?: "UNAUTHORIZED" | "NOT_FOUND" | "VALIDATION" | "MODE_MANUAL" | "DURATION_OVER_MAX" | "DURATION_REQUIRED" | "NOT_APPROVED" | "ALREADY_FINAL" | "RATE_LIMIT";
+                code?: "UNAUTHORIZED" | "NOT_FOUND" | "VALIDATION" | "MODE_MANUAL" | "DURATION_OVER_MAX" | "DURATION_REQUIRED" | "NOT_APPROVED" | "ALREADY_FINAL" | "RATE_LIMIT" | "NOT_IMPLEMENTED";
                 /** @example Максимум 4 ч */
                 message?: string;
             };
@@ -1299,7 +1354,6 @@ export interface components {
             /** @example Насосная-1 */
             name?: string;
             /** @enum {string} */
-            // TODO: regen from API v1.1 — 'meteo' добавлен вручную, в contract/03_API_CONTRACT.yaml (v1.0.0) его ещё нет
             object_type?: "vineyard" | "orchard" | "greenhouse" | "pump_station" | "field" | "meteo" | "other";
             lat?: number;
             lon?: number;
@@ -1313,8 +1367,8 @@ export interface components {
             name?: string;
             /** @example Участок Б */
             plot_name?: string;
-            lat?: number;
-            lon?: number;
+            lat?: number | null;
+            lon?: number | null;
             scene_x?: number | null;
             scene_y?: number | null;
             /** @enum {string} */
@@ -1329,6 +1383,9 @@ export interface components {
             lorawan_class?: "A" | "C";
             /** @example 900 */
             uplink_interval_s?: number;
+            fw_version?: string | null;
+            /** @description Внутренний id устройства в кадре (id_dev конверта A_Pilot) — соответствие EUI */
+            id_dev?: number | null;
             bat_mv?: number | null;
             margin_db?: number | null;
             receptions?: {
@@ -1338,8 +1395,12 @@ export interface components {
                 };
             };
             /** Format: date-time */
-            last_seen?: string;
+            last_seen?: string | null;
             link_status?: components["schemas"]["LinkStatus"];
+            /** @description Каналы модема с активной привязкой */
+            channels_assigned?: number;
+            /** @description Каналы модема без привязки */
+            channels_unassigned?: number;
         };
         Channel: {
             id?: number;

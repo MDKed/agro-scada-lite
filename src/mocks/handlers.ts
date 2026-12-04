@@ -301,6 +301,33 @@ export const handlers = [
     return HttpResponse.json(post, { status: 201 })
   }),
 
+  // PUT /posts/{id} (BR-FE-9): имя, участок, позиция на карте (lat/lon = null снимает с карты), scene_x/y
+  http.put(BASE + '/posts/:id', async ({ request, params }) => {
+    const g = guard(request)
+    if (g) return g
+    const id = Number(params.id)
+    const post = store.seed.posts.find((p) => p.id === id)
+    if (!post)
+      return HttpResponse.json(
+        { error: { code: 'NOT_FOUND', message: 'Не найдено' } },
+        { status: 404 },
+      )
+    const body = await jsonBody<Partial<components['schemas']['Post']>>(request)
+    const before = { name: post.name, plot_name: post.plot_name, lat: post.lat, lon: post.lon }
+    if (body.name !== undefined) post.name = body.name
+    if (body.plot_name !== undefined) post.plot_name = body.plot_name ?? ''
+    if (body.lat !== undefined) post.lat = body.lat
+    if (body.lon !== undefined) post.lon = body.lon
+    if (body.scene_x !== undefined) post.scene_x = body.scene_x
+    if (body.scene_y !== undefined) post.scene_y = body.scene_y
+    audit('post.updated', 'post', String(id), before, {
+      name: post.name,
+      lat: post.lat,
+      lon: post.lon,
+    })
+    return HttpResponse.json(post)
+  }),
+
   http.get(BASE + '/modems', ({ request }) => {
     const g = guard(request)
     if (g) return g
@@ -308,7 +335,18 @@ export const handlers = [
     const list = oid
       ? store.seed.modems.filter((m) => m.object_id === Number(oid))
       : store.seed.modems
-    return HttpResponse.json(list)
+    // id_dev и счётчики каналов (окно «Оборудование») — как реальный бекенд: на лету
+    const enriched = list.map((m) => {
+      const own = store.seed.channels.filter((c) => c.dev_eui === m.dev_eui)
+      return {
+        ...m,
+        fw_version: null,
+        id_dev: 1195136900 + parseInt(m.dev_eui.slice(-2), 16) * 12,
+        channels_assigned: own.filter((c) => c.status === 'assigned').length,
+        channels_unassigned: own.filter((c) => c.status !== 'assigned').length,
+      }
+    })
+    return HttpResponse.json(enriched)
   }),
 
   http.get(BASE + '/channels', ({ request }) => {

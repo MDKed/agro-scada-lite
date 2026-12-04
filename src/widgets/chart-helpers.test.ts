@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildChartOption,
   buildLineSeries,
   canAddTag,
   isForecastSeries,
@@ -69,5 +70,26 @@ describe('buildLineSeries / isForecastSeries', () => {
     )
     expect(out[0]).toMatchObject({ name: 'Температура', axisIndex: 0, kind: 'fact' })
     expect(out[1]).toMatchObject({ name: 'b', axisIndex: 1 })
+  })
+})
+
+describe('buildChartOption — сетка корректна и без данных', () => {
+  it('пока серий нет (история грузится) остаётся минимум одна ось Y: echarts 6.1 падает на «X без Y»', () => {
+    const empty = buildChartOption(buildLineSeries([], new Map(), new Map()), [])
+    expect((empty.yAxis as unknown[]).length).toBe(1)
+  })
+
+  it('с данными — по оси на каждую единицу (не больше двух)', () => {
+    const series = buildLineSeries(
+      [
+        { tag_id: 'a', unit: '°C', points: [] },
+        { tag_id: 'b', unit: '%', points: [] },
+      ] as never,
+      new Map(),
+      new Map(),
+    )
+    const option = buildChartOption(series, [])
+    expect((option.yAxis as unknown[]).length).toBe(2)
+    expect((option.series as unknown[]).length).toBe(2)
   })
 })

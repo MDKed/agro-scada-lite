@@ -47,6 +47,14 @@ export function useUnassignedChannels() {
   })
 }
 
+/** Все каналы — привязанные и нет (окно «Настройки → Оборудование») */
+export function useAllChannels() {
+  return useQuery({
+    queryKey: ['channels', 'all'],
+    queryFn: () => api.get<ChannelT[]>('/channels'),
+  })
+}
+
 /** Привязка канала к посту: прежняя активная закрывается (контракт) */
 export function useCreateBinding() {
   const qc = useQueryClient()

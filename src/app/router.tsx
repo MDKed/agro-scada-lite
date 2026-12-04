@@ -11,13 +11,14 @@ import { useUiStore } from '@/state/ui'
 // 401 из API: сессия уже очищена клиентом — уводим на /login с возвратом
 // на исходный путь (02 §4). DataRouter — тип экземпляра createBrowserRouter
 export function installUnauthorizedRedirect(router: DataRouter): void {
-  setUnauthorizedHandler((requestPath) => {
+  // аргумент обработчика — путь API-запроса (/updates?since=…, /channels…); он не UI-маршрут,
+  // поэтому не используется: возврат после входа — на СТРАНИЦУ, где 401 застал пользователя
+  // (router.state.location). Раньше сохраняли сам путь запроса: после логина попадали
+  // на несуществующий маршрут (/dash/updates?since=… → error boundary 404 — прод 04.12).
+  setUnauthorizedHandler(() => {
     useUiStore.getState().setSimMode(false)
-    // requestPath — путь API-ЗАПРОСА (/updates?since=…, /channels…), а не UI-маршрут:
-    // переход на него после логина падает в error boundary (маршрута нет).
-    // Уважаем только известные UI-пути, остальное — на главную (фикс 04.12).
-    const uiPrefixes = ['/o/', '/alarms', '/charts', '/rules', '/schedules', '/audit', '/settings', '/more']
-    const from = uiPrefixes.some((pref) => requestPath.startsWith(pref)) ? requestPath : '/'
+    const here = router.state.location.pathname
+    const from = here !== '/login' ? here : '/'
     void router.navigate('/login', { state: { from }, replace: true })
   })
 }

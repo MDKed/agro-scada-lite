@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/types.gen'
 import { api } from '../client'
 import { getSessionToken } from '@/state/session'
@@ -22,5 +22,18 @@ export function usePosts(enabled = true) {
     queryKey: ['posts', 'all'],
     queryFn: () => api.get<PostT[]>('/posts'),
     enabled: enabled && getSessionToken() != null,
+  })
+}
+
+/** Изменение поста (BR-FE-9, PUT /posts/{id}): имя, участок, позиция на карте (lat/lon)
+ *  и на 3D-сцене (scene_x/y). lat/lon = null снимает пост с карты. */
+export function useUpdatePost() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Partial<PostT> }) =>
+      api.put<PostT>(`/posts/${id}`, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['posts'] }),
+    // при ошибке маркер на карте должен вернуться на сохранённую позицию
+    onError: () => void qc.invalidateQueries({ queryKey: ['posts'] }),
   })
 }
