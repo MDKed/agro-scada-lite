@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildChartOption,
   buildLineSeries,
+  buildTree,
   canAddTag,
   isForecastSeries,
   MAX_SERIES,
@@ -91,5 +92,27 @@ describe('buildChartOption — сетка корректна и без данн�
     const option = buildChartOption(series, [])
     expect((option.yAxis as unknown[]).length).toBe(2)
     expect((option.series as unknown[]).length).toBe(2)
+  })
+})
+
+describe('buildTree — имена постов как на карте', () => {
+  const channels = [{ tag_id: 'A/1/0/1' }, { tag_id: 'B/1/0/1' }] as never
+  const current = [
+    { tag_id: 'A/1/0/1', post_id: 4, name: 'Температура воздуха - 10 см' },
+    { tag_id: 'B/1/0/1', post_id: 10, name: 'Влажность грунта - 10 см' },
+  ] as never
+  const objects = [{ id: 1, name: 'Виноградник' }] as never
+
+  it('postLabel = имя поста из /posts (как на карте), natural-сортировка', () => {
+    const tree = buildTree(channels, current, objects, [
+      { id: 10, name: 'Пост 10' },
+      { id: 4, name: 'Метеостанция 1' },
+    ])
+    expect(tree.map((g) => g.postLabel)).toEqual(['Метеостанция 1', 'Пост 10'])
+  })
+
+  it('без /posts — прежний fallback «Пост <id> · объект»', () => {
+    const tree = buildTree(channels, current, objects)
+    expect(tree.map((g) => g.postLabel)).toEqual(['Пост 4 · Виноградник', 'Пост 10 · Виноградник'])
   })
 })

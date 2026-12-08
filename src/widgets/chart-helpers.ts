@@ -156,9 +156,16 @@ export function buildTree(
   channels: components['schemas']['Channel'][],
   current: TagValueT[],
   objects: components['schemas']['Object'][],
+  posts: Array<{ id?: number; name?: string }> = [],
 ): TreeGroup[] {
-  const byPost = new Map<string, { postLabel: string; params: Map<string, string> }>()
+  const byPost = new Map<
+    string,
+    { postLabel: string; sortLabel: string; params: Map<string, string> }
+  >()
   const objName = (objects ?? []).find((o) => o.id === 1)?.name ?? ''
+  // имя поста — как на карте («Метеостанция 1», «Пост 4»…); 08.12: не «Пост <внутр. id>»
+  const postName = (postId: number) =>
+    (posts ?? []).find((p) => p.id === postId)?.name ?? `Пост ${postId} · ${objName}`
 
   for (const ch of channels) {
     const tagId = ch.tag_id ?? ''
@@ -167,19 +174,28 @@ export function buildTree(
     const postId = tv?.post_id
     if (postId == null) continue
     const key = String(postId)
-    const label = `Пост ${postId} · ${objName}`
-    if (!byPost.has(key)) byPost.set(key, { postLabel: label, params: new Map() })
+    if (!byPost.has(key)) {
+      const label = postName(postId)
+      byPost.set(key, { postLabel: label, sortLabel: label, params: new Map() })
+    }
     byPost
       .get(key)!
       .params.set(tagId, tv?.name ?? `${ch.param_name} ${ch.level_cm} см №${ch.sensor_no}`)
   }
-  return [...byPost.entries()]
-    .sort((a, b) => a[1].postLabel.localeCompare(b[1].postLabel, 'ru'))
-    .map(([postKey, g]) => ({
-      postKey,
-      postLabel: g.postLabel,
-      params: [...g.params.entries()].map(([tagId, label]) => ({ tagId, label })),
-    }))
+  return (
+    [...byPost.entries()]
+      // natural-сортировка: «Пост 4» раньше «Пост 10» — порядок как в списке на карте
+      .sort(
+        (a, b) =>
+          a[1].sortLabel.localeCompare(b[1].sortLabel, 'ru', { numeric: true }) ||
+          Number(a[0]) - Number(b[0]),
+      )
+      .map(([postKey, g]) => ({
+        postKey,
+        postLabel: g.postLabel,
+        params: [...g.params.entries()].map(([tagId, label]) => ({ tagId, label })),
+      }))
+  )
 }
 
 export function filterTree(tree: TreeGroup[], search: string): TreeGroup[] {

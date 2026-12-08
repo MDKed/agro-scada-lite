@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { components } from '@/api/types.gen'
 import { api } from '@/api/client'
-import { useObjects } from '@/api/endpoints/objects'
+import { useObjects, usePosts } from '@/api/endpoints/objects'
 import { useTagValues } from '@/api/endpoints/tags'
 import { ru } from '@/i18n/ru'
 import {
@@ -79,12 +79,13 @@ export function ChartsPage() {
   } | null>(null)
 
   const { data: objects } = useObjects()
+  const { data: posts } = usePosts()
   const { data: channels } = useQueryChannels()
   const { data: current } = useTagValues(allAssignedIds(channels ?? []), 60_000)
 
   const tree = useMemo(
-    () => buildTree(channels ?? [], current ?? [], objects ?? []),
-    [channels, current, objects],
+    () => buildTree(channels ?? [], current ?? [], objects ?? [], posts ?? []),
+    [channels, current, objects, posts],
   )
   const filtered = useMemo(() => filterTree(tree, search), [tree, search])
 
