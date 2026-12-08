@@ -206,6 +206,30 @@ ON CONFLICT (dst_tag) DO UPDATE SET src_tag = EXCLUDED.src_tag, scale = EXCLUDED
 DELETE FROM tag_values WHERE origin = 'virtual'
   AND split_part(tag_id, '/', 2) IN ('9', '17');
 
+-- ── 8b) состав почвенно-листовых постов (Пост 4–15) = лист + земляной зонд, БЕЗ воздуха
+-- (08.12 вечер, владелец: «температура воздуха только на метеостанциях»). Отвязываем
+-- воздух-каналы (t 1 / влажность 2) от почвенных двойников и убираем их виртуальную подкачку.
+-- МС2/МС3 — метеостанции, их воздух не трогаем. Каналы в БД остаются (по отмашке — вернуть).
+UPDATE bindings SET valid_to = now()
+WHERE valid_to IS NULL AND channel_id IN (
+  SELECT c.id FROM channels c
+  JOIN virtual_doubles v ON v.eui = c.dev_eui
+  WHERE c.param_code IN (1, 2)
+    AND v.eui NOT IN ('0000BC573C470968', '000090573C470968'));
+UPDATE channels c SET status = 'unassigned'
+WHERE c.param_code IN (1, 2)
+  AND c.dev_eui IN (SELECT eui FROM virtual_doubles)
+  AND c.dev_eui NOT IN ('0000BC573C470968', '000090573C470968');
+DELETE FROM virtual_map
+WHERE split_part(dst_tag, '/', 2) IN ('1', '2')
+  AND split_part(dst_tag, '/', 1) IN (SELECT eui FROM virtual_doubles)
+  AND split_part(dst_tag, '/', 1) NOT IN ('0000BC573C470968', '000090573C470968');
+DELETE FROM tag_values
+WHERE origin = 'virtual' AND split_part(tag_id, '/', 2) IN ('1', '2')
+  AND split_part(tag_id, '/', 1) IN (
+    SELECT eui FROM virtual_doubles
+    WHERE eui NOT IN ('0000BC573C470968', '000090573C470968'));
+
 -- ── 9) бэкфилл истории 48 ч (графики; точки по времени источника)
 INSERT INTO tag_values(tag_id, ts_measured, ts_received, value, quality, origin)
 SELECT m.dst_tag, s.ts_measured, s.ts_measured,
