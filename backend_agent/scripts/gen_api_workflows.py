@@ -62,7 +62,8 @@ LOGIN = "={{ $('session').first().json.session ? $('session').first().json.sessi
 
 # «связь» модема считаем от last_seen, а не от поля link_status (его пишут 'online' все подряд).
 # 08.12: если мост не видит БС (bridge_state, заполняет sync_etl.sh каждые 5 мин), ВСЕ модемы
-# считаются недоступными — независимо от их last_seen.
+# считаются недоступными — независимо от их last_seen. Двойники тоже (решение владельца
+# 08.12 вечер: «двойники должны тоже пропадать со связи», таймштампы наследуются от источника).
 BS_DOWN = ("(SELECT COALESCE(BOOL_OR(NOT online), false) FROM bridge_state "
            "WHERE checked_at > now() - interval '15 minutes')")
 ONLINE = ("CASE WHEN {bs} THEN 'offline' "

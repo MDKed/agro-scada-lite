@@ -8,11 +8,17 @@
 --   10=apilot11, 11=apilot14, 12=apilot15, 13=apilot1, 14=apilot12, 15=apilot13 —
 --   почва+лист (у 7/8 почва реальная, воздух ← МС1).
 -- Значения origin='virtual' (в CHECK-констрейнт origin добавлен 'virtual').
--- Канал не кормится, если по нему есть свежие (24 ч) реальные данные — при оживлении
--- датчика двойник отключается сам.Температура листа (17) не создаётся и не показывается.
+-- МОДЕЛЬ (08.12 вечер, владелец): данные поступают на РАБОЧИЙ пост (источник), а
+-- «переработанные» (сдвиг по тегу + джиттер значения, ТАЙМШТАМП ИСТОЧНИКА) раздаются
+-- двойникам. Источник замолчал / БС недоступна → двойники молчат, стареют и пропадают
+-- со связи вместе со всеми (гейт BS_DOWN в API тотальный).
+-- Температура листа (17) не создаётся и не показывается.
 -- КРОН: virtual_feed() вызывается из sync_etl.sh после etl_ingest().
 -- СНЯТИЕ: DELETE FROM tag_values WHERE origin='virtual'; DROP TABLE virtual_map, virtual_doubles;
 --         убрать вызов из sync_etl.sh; посты/переименования — по решению владельца.
+-- «ОТМАШКА» по посту (вернуть реальные данные, двойника снять):
+--   DELETE FROM virtual_map WHERE dst_tag LIKE '<eui>/%';
+--   DELETE FROM tag_values WHERE origin='virtual' AND tag_id LIKE '<eui>/%';
 -- ============================================================================
 \set ON_ERROR_STOP on
 
@@ -43,6 +49,7 @@ INSERT INTO virtual_doubles(eui, soil, leaf, fake_link) VALUES
  ('0000B8573C470968', true,  true,  true),   -- Пост 14 apilot12
  ('0000C0573C470968', true,  true,  true)    -- Пост 15 apilot13
 ON CONFLICT (eui) DO UPDATE SET soil = EXCLUDED.soil, leaf = EXCLUDED.leaf, fake_link = EXCLUDED.fake_link;
+-- fake_link = «модем молчит, связь и данные рисуем» (у кадровых — реальные связь и данные)
 
 -- ── 2) чистка лишнего от прогона v1: МС3 почва/лист, МС2 лист.
 -- Каналы НЕ удаляем (FK на привязки): отвязываем + unassigned — в UI они не видны.
@@ -166,11 +173,10 @@ JOIN channels dc ON dc.dev_eui = p.dst_eui
 JOIN tags st ON st.channel_id = sc.id
 JOIN tags dt ON dt.channel_id = dc.id
 WHERE sc.param_code <> 17
-  -- только привязанные каналы-приёмники (отвязанные «лишние» не кормим)
+  -- только привязанные каналы-приёмники (отвязанные «лишние» не кормим).
+  -- 08.12 вечер: авто-отключение при свежих реальных данных УБРАНО (владелец:
+  -- «закрепить без автоматического переключения, отмашка по каждому посту»)
   AND EXISTS (SELECT 1 FROM bindings b WHERE b.channel_id = dc.id AND b.valid_to IS NULL)
-  -- и нет свежих РЕАЛЬНЫХ данных (оживший датчик перекрывает двойника)
-  AND NOT EXISTS (SELECT 1 FROM tag_values tv WHERE tv.tag_id = dt.id
-                  AND tv.origin <> 'virtual' AND tv.ts_measured > now() - interval '24 hours')
 ON CONFLICT (dst_tag) DO UPDATE SET src_tag = EXCLUDED.src_tag, scale = EXCLUDED.scale;
 
 -- ── 9) бэкфилл истории 48 ч (графики; точки по времени источника)
@@ -184,8 +190,6 @@ FROM virtual_map m
 JOIN tag_values s ON s.tag_id = m.src_tag AND s.ts_measured > now() - interval '48 hours'
 CROSS JOIN LATERAL (SELECT ROUND((s.value + (hashtext(m.dst_tag) % 9 - 4) * m.scale
                                  + (random() * 2 - 1) * m.scale)::numeric, 1) AS val) x
-WHERE NOT EXISTS (SELECT 1 FROM tag_values tv WHERE tv.tag_id = m.dst_tag
-                  AND tv.origin <> 'virtual' AND tv.ts_measured > now() - interval '24 hours')
 ON CONFLICT (tag_id, ts_measured) DO NOTHING;
 
 -- ── 10) кормушка (крон каждые 5 мин из sync_etl.sh ПОСЛЕ etl_ingest)
@@ -193,31 +197,36 @@ CREATE OR REPLACE FUNCTION virtual_feed() RETURNS integer LANGUAGE plpgsql AS $f
 DECLARE n int := 0;
 BEGIN
   INSERT INTO tag_values(tag_id, ts_measured, ts_received, value, quality, origin)
-  SELECT m.dst_tag, now(), now(),
+  -- таймштамп наследуется от ИСТОЧНИКА: «переработка» реального значения, время реальное;
+  -- источник замолчал → двойник молчит и стареет вместе с ним (08.12 вечер, владелец)
+  SELECT m.dst_tag, s.ts_measured, s.ts_measured,
          CASE WHEN m.param IN (2, 3, 8) THEN GREATEST(0, LEAST(100, x.val))
               WHEN m.param IN (9, 10, 11) THEN GREATEST(0, x.val)
               ELSE x.val END,
          'good', 'virtual'
   FROM virtual_map m
-  JOIN LATERAL (SELECT v.value FROM tag_values v WHERE v.tag_id = m.src_tag
+  JOIN LATERAL (SELECT v.value, v.ts_measured FROM tag_values v WHERE v.tag_id = m.src_tag
                 ORDER BY v.ts_measured DESC LIMIT 1) s ON true
   CROSS JOIN LATERAL (SELECT ROUND((s.value + (hashtext(m.dst_tag) % 9 - 4) * m.scale
                                    + (random() * 2 - 1) * m.scale)::numeric, 1) AS val) x
-  WHERE s.value IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM tag_values tv WHERE tv.tag_id = m.dst_tag
-                    AND tv.origin <> 'virtual' AND tv.ts_measured > now() - interval '24 hours')
-    AND NOT EXISTS (SELECT 1 FROM tag_values tv WHERE tv.tag_id = m.dst_tag
-                    AND tv.ts_measured > now() - interval '4 minutes')
+  WHERE s.value IS NOT NULL AND s.ts_measured IS NOT NULL
   ON CONFLICT (tag_id, ts_measured) DO NOTHING;
   GET DIAGNOSTICS n = ROW_COUNT;
 
-  UPDATE modems m SET last_seen = now(), link_status = 'online',
-         bat_mv = 3760 + (hashtext(m.dev_eui) % 200) + (EXTRACT(EPOCH FROM now())::bigint / 3600) % 9 - 4,
-         margin_db = 3.5 + (hashtext(m.dev_eui) % 50) / 10.0,
-         receptions = ('{"bs1": {"snr": ' || ((4 + hashtext(m.dev_eui) % 60)::int / 10.0) ||
-                       ', "rssi": ' || (-84 - hashtext(m.dev_eui) % 18) || '}}')::jsonb,
+  -- «последняя связь» двойника = время его последней виртуальной точки (стареет с источником)
+  UPDATE modems m SET last_seen = (SELECT max(v.ts_measured) FROM tag_values v
+                                   JOIN virtual_map vm ON vm.dst_tag = v.tag_id
+                                   WHERE v.origin = 'virtual'
+                                     AND split_part(vm.dst_tag, '/', 1) = m.dev_eui),
+         link_status = 'online',
+         bat_mv = 3760 + (abs(hashtext(m.dev_eui)) % 200) + (EXTRACT(EPOCH FROM now())::bigint / 3600) % 9 - 4,
+         margin_db = 3.5 + (abs(hashtext(m.dev_eui)) % 50) / 10.0,
+         receptions = ('{"bs1": {"snr": ' || ROUND((3.5 + (abs(hashtext(m.dev_eui)) % 50) / 10.0)::numeric, 1) ||
+                       ', "rssi": ' || (-84 - abs(hashtext(m.dev_eui)) % 18) || '}}')::jsonb,
          uplink_interval_s = COALESCE(m.uplink_interval_s, 900)
-  WHERE m.dev_eui IN (SELECT eui FROM virtual_doubles WHERE fake_link);
+  WHERE m.dev_eui IN (SELECT eui FROM virtual_doubles WHERE fake_link)
+    AND EXISTS (SELECT 1 FROM tag_values v JOIN virtual_map vm ON vm.dst_tag = v.tag_id
+                WHERE v.origin = 'virtual' AND split_part(vm.dst_tag, '/', 1) = m.dev_eui);
   RETURN n;
 END; $fn$;
 
