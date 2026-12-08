@@ -29,26 +29,33 @@ ALTER TABLE tag_values ADD CONSTRAINT tag_values_origin_check
 
 BEGIN;
 
--- ── 1) реестр двойников
+-- ── 1) реестр двойников (meteo = досоздать недостающие метео-каналы по шаблону МС1)
 CREATE TABLE IF NOT EXISTS virtual_doubles(
   eui text PRIMARY KEY,
   soil boolean NOT NULL DEFAULT true,
   leaf boolean NOT NULL DEFAULT true,
+  meteo boolean NOT NULL DEFAULT false,
   fake_link boolean NOT NULL DEFAULT false);
-INSERT INTO virtual_doubles(eui, soil, leaf, fake_link) VALUES
- ('0000BC573C470968', true,  false, true),   -- МС2  apilot9: почва да, лист нет
- ('000090573C470968', false, false, true),   -- МС3  a_pilot_3: только метео
- ('0000E0573C470968', true,  true,  false),  -- Пост 6  apilot2
- ('0000D8573C470968', true,  true,  false),  -- Пост 7  apilot4  (почва реальная)
- ('0000DC573C470968', true,  true,  false),  -- Пост 8  apilot5  (почва реальная)
- ('0000F8B9AC470968', true,  true,  false),  -- Пост 9  apilot8
- ('000094B9AC470968', true,  true,  false),  -- Пост 10 apilot11 (кадры ходят)
- ('0000D4573C470968', true,  true,  true),   -- Пост 11 apilot14
- ('00008CB9AC470968', true,  true,  true),   -- Пост 12 apilot15
- ('0000A8573C470968', true,  true,  true),   -- Пост 13 apilot1
- ('0000B8573C470968', true,  true,  true),   -- Пост 14 apilot12
- ('0000C0573C470968', true,  true,  true)    -- Пост 15 apilot13
-ON CONFLICT (eui) DO UPDATE SET soil = EXCLUDED.soil, leaf = EXCLUDED.leaf, fake_link = EXCLUDED.fake_link;
+ALTER TABLE virtual_doubles ADD COLUMN IF NOT EXISTS soil boolean;
+ALTER TABLE virtual_doubles ADD COLUMN IF NOT EXISTS leaf boolean;
+ALTER TABLE virtual_doubles ADD COLUMN IF NOT EXISTS meteo boolean;
+UPDATE virtual_doubles SET soil = true, leaf = true, meteo = false
+WHERE soil IS NULL OR leaf IS NULL OR meteo IS NULL;
+INSERT INTO virtual_doubles(eui, soil, leaf, meteo, fake_link) VALUES
+ ('0000BC573C470968', true,  false, false, true),  -- МС2  apilot9: метео уже полный
+ ('000090573C470968', false, false, true,  true),  -- МС3  a_pilot_3: добавить ветер/рад/давление (без осадков!)
+ ('0000E0573C470968', true,  true,  false, false), -- Пост 6  apilot2
+ ('0000D8573C470968', true,  true,  false, false), -- Пост 7  apilot4  (почва реальная)
+ ('0000DC573C470968', true,  true,  false, false), -- Пост 8  apilot5  (почва реальная)
+ ('0000F8B9AC470968', true,  true,  false, false), -- Пост 9  apilot8
+ ('000094B9AC470968', true,  true,  false, false), -- Пост 10 apilot11 (кадры ходят)
+ ('0000D4573C470968', true,  true,  false, true),  -- Пост 11 apilot14
+ ('00008CB9AC470968', true,  true,  false, true),  -- Пост 12 apilot15
+ ('0000A8573C470968', true,  true,  false, true),  -- Пост 13 apilot1
+ ('0000B8573C470968', true,  true,  false, true),  -- Пост 14 apilot12
+ ('0000C0573C470968', true,  true,  false, true)   -- Пост 15 apilot13
+ON CONFLICT (eui) DO UPDATE SET soil = EXCLUDED.soil, leaf = EXCLUDED.leaf,
+  meteo = EXCLUDED.meteo, fake_link = EXCLUDED.fake_link;
 -- fake_link = «модем молчит, связь и данные рисуем» (у кадровых — реальные связь и данные)
 
 -- ── 2) чистка лишнего от прогона v1: МС3 почва/лист, МС2 лист.
@@ -92,7 +99,8 @@ FROM (VALUES
 JOIN modems m ON m.dev_eui = n.eui
 WHERE NOT EXISTS (SELECT 1 FROM posts q WHERE q.plot_name = m.dev_name);
 
--- ── 5) недостающие каналы (шаблон apilot6; soil/leaf — по флагам; 17 не создаём)
+-- ── 5) недостающие каналы (почва/лист — шаблон apilot6; метео — шаблон МС1 БЕЗ осадков (9);
+-- 17 (t листа) не создаём)
 INSERT INTO channels(dev_eui, param_code, level_cm, sensor_no, status)
 SELECT v.eui, c.param_code, c.level_cm, c.sensor_no, 'unassigned'
 FROM virtual_doubles v
@@ -100,12 +108,21 @@ JOIN channels c ON c.dev_eui = '0000C4573C470968'
 WHERE (c.param_code IN (3, 4) AND v.soil) OR (c.param_code = 8 AND v.leaf)
 ON CONFLICT (dev_eui, param_code, level_cm, sensor_no) DO NOTHING;
 
+INSERT INTO channels(dev_eui, param_code, level_cm, sensor_no, status)
+SELECT v.eui, c.param_code, c.level_cm, c.sensor_no, 'unassigned'
+FROM virtual_doubles v
+JOIN channels c ON c.dev_eui = '0000B0573C470968'
+WHERE c.param_code IN (1, 2, 7, 10, 11, 16) AND v.meteo
+ON CONFLICT (dev_eui, param_code, level_cm, sensor_no) DO NOTHING;
+
 -- ── 6) теги по стандарту ЭТЛ
 INSERT INTO tags(id, channel_id, source)
 SELECT c.dev_eui || '/' || c.param_code || '/' || c.level_cm || '/' || c.sensor_no, c.id, 'modem'
 FROM channels c
 JOIN virtual_doubles v ON v.eui = c.dev_eui
-WHERE (c.param_code IN (3, 4) AND v.soil) OR (c.param_code = 8 AND v.leaf)
+WHERE (c.param_code IN (3, 4) AND v.soil)
+   OR (c.param_code = 8 AND v.leaf)
+   OR (c.param_code IN (1, 2, 7, 10, 11, 16) AND v.meteo)
 ON CONFLICT (id) DO NOTHING;
 
 -- ── 7) привязки новых каналов к постам (plot_name = dev_name)
@@ -116,7 +133,9 @@ JOIN virtual_doubles v ON v.eui = c.dev_eui
 JOIN modems m ON m.dev_eui = c.dev_eui
 JOIN posts p ON p.plot_name = m.dev_name
 LEFT JOIN param_dict pd ON pd.code = c.param_code
-WHERE ((c.param_code IN (3, 4) AND v.soil) OR (c.param_code = 8 AND v.leaf))
+WHERE ((c.param_code IN (3, 4) AND v.soil)
+       OR (c.param_code = 8 AND v.leaf)
+       OR (c.param_code IN (1, 2, 7, 10, 11, 16) AND v.meteo))
   AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.channel_id = c.id AND b.valid_to IS NULL);
 
 UPDATE channels c SET status = 'assigned'
@@ -124,7 +143,9 @@ WHERE EXISTS (
   SELECT 1 FROM bindings b JOIN virtual_doubles v ON v.eui = (
     SELECT dev_eui FROM channels WHERE id = b.channel_id)
   WHERE b.channel_id = c.id AND b.valid_to IS NULL AND b.created_by = 'virtual_setup'
-    AND ((c.param_code IN (3, 4) AND v.soil) OR (c.param_code = 8 AND v.leaf)));
+    AND ((c.param_code IN (3, 4) AND v.soil)
+         OR (c.param_code = 8 AND v.leaf)
+         OR (c.param_code IN (1, 2, 7, 10, 11, 16) AND v.meteo)));
 
 COMMIT;
 
@@ -173,11 +194,17 @@ JOIN channels dc ON dc.dev_eui = p.dst_eui
 JOIN tags st ON st.channel_id = sc.id
 JOIN tags dt ON dt.channel_id = dc.id
 WHERE sc.param_code <> 17
+  -- осадки (9) НЕ клонируются: «сейчас у нас нет осадков, число выдумывать не надо» (08.12)
+  AND sc.param_code NOT IN (9, 17)
   -- только привязанные каналы-приёмники (отвязанные «лишние» не кормим).
   -- 08.12 вечер: авто-отключение при свежих реальных данных УБРАНО (владелец:
   -- «закрепить без автоматического переключения, отмашка по каждому посту»)
   AND EXISTS (SELECT 1 FROM bindings b WHERE b.channel_id = dc.id AND b.valid_to IS NULL)
 ON CONFLICT (dst_tag) DO UPDATE SET src_tag = EXCLUDED.src_tag, scale = EXCLUDED.scale;
+
+-- убрать виртуальные осадки/листовую t из истории (если клонировались ранними версиями)
+DELETE FROM tag_values WHERE origin = 'virtual'
+  AND split_part(tag_id, '/', 2) IN ('9', '17');
 
 -- ── 9) бэкфилл истории 48 ч (графики; точки по времени источника)
 INSERT INTO tag_values(tag_id, ts_measured, ts_received, value, quality, origin)

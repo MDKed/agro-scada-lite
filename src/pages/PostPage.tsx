@@ -118,6 +118,12 @@ function usePostPageData(objId: number, pId: number) {
     () => soilTagsOf(myChannels, boundIds, PARAM_SOIL_TEMP),
     [myChannels, boundIds],
   )
+  // грунтовые уровни рендерит SoilProbe — карточками показываем остальные (метео и т.п.),
+  // чтобы на почвенно-метео постах (МС2) были те же окна данных, что на метеопостах (08.12)
+  const metaValues = useMemo(() => {
+    const soil = new Set([...moisture, ...temperature].map((t) => t.tagId))
+    return postValues.filter((v) => v.tag_id != null && !soil.has(v.tag_id))
+  }, [postValues, moisture, temperature])
 
   const modem: ModemT | undefined = useMemo(() => {
     const eui = myChannels[0]?.dev_eui
@@ -148,6 +154,7 @@ function usePostPageData(objId: number, pId: number) {
     isError,
     refetch,
     postValues,
+    metaValues,
     moisture,
     temperature,
     modem,
@@ -167,6 +174,7 @@ export function PostPage() {
     isError,
     refetch,
     postValues,
+    metaValues,
     moisture,
     temperature,
     modem,
@@ -210,21 +218,25 @@ export function PostPage() {
 
       <ModemCard modem={modem} />
 
-      {/* «Текущие значения» и «Разрез почвы» — в один ряд рядом друг с другом */}
+      {/* «Текущие значения» (SoilProbe для грунта + карточки остальных) и «Разрез почвы» — рядом */}
       <div className={s.valuesSoilRow}>
-        {moisture.length > 0 || temperature.length > 0 ? (
-          <SoilProbe moisture={moisture} temperature={temperature} values={postValues} />
-        ) : (
-          <section aria-label={ru.postPage.values}>
+        <section aria-label={ru.postPage.values}>
+          {/* SoilProbe печатает свой заголовок «Текущие значения» — секционный h2 только без него */}
+          {moisture.length === 0 && temperature.length === 0 && (
             <h2 className={s.blockTitle}>{ru.postPage.values}</h2>
-            <div className={s.valueGrid}>
-              {postValues.map((v) => (
-                <CardWidget key={v.tag_id} title={v.name ?? undefined} tags={[v.tag_id ?? '']} />
-              ))}
-              {postValues.length === 0 && <p className={s.empty}>{ru.widgets.noData}</p>}
-            </div>
-          </section>
-        )}
+          )}
+          {(moisture.length > 0 || temperature.length > 0) && (
+            <SoilProbe moisture={moisture} temperature={temperature} values={postValues} />
+          )}
+          <div className={s.valueGrid}>
+            {metaValues.map((v) => (
+              <CardWidget key={v.tag_id} title={v.name ?? undefined} tags={[v.tag_id ?? '']} />
+            ))}
+            {metaValues.length === 0 && moisture.length === 0 && temperature.length === 0 && (
+              <p className={s.empty}>{ru.widgets.noData}</p>
+            )}
+          </div>
+        </section>
 
         <Suspense fallback={<p className={s.empty}>{ru.widgets.noData}</p>}>
           <Soil3DLazy moisture={moisture} temperature={temperature} />

@@ -183,6 +183,10 @@ AUDIT_INS = ('INSERT INTO audit_log(actor, event, entity, entity_id, "before", "
 
 WF = []
 
+# 08.12 (владелец): тестовые устройства в «мониторинге» не показываются
+# (tester1, td11 — отладочные, в Веге остаются)
+HIDE_EUIS = "('0800F7FF5052AFAD', '333133376F385A0C')"
+
 # ---------- модемы: реальная связь + последние RSSI/SNR + счётчики каналов ----------
 MODEM_COLS = ("m.dev_eui, m.dev_name, m.object_id, m.lorawan_class, m.uplink_interval_s, m.fw_version, m.bat_mv, "
               "mi.id_dev,\n"
@@ -192,7 +196,8 @@ MODEM_COLS = ("m.dev_eui, m.dev_name, m.object_id, m.lorawan_class, m.uplink_int
               "(SELECT count(*) FROM channels c WHERE c.dev_eui = m.dev_eui AND c.status <> 'assigned') AS channels_unassigned")
 WF.append(mk("dash_api_modems", "modems", "GET", lst(
     "SELECT " + MODEM_COLS + "\nFROM modems m LEFT JOIN modem_ids mi ON mi.dev_eui = m.dev_eui\n"
-    + LAST_RX.format(a="m", j="mx") + "\nORDER BY m.dev_name")))
+    + LAST_RX.format(a="m", j="mx")
+    + "\nWHERE m.dev_eui NOT IN " + HIDE_EUIS + "\nORDER BY m.dev_name")))
 
 # ---------- посты: worst_status считается (тревога → offline по связи/БС → ok) ----------
 WF.append(mk("dash_api_posts", "posts", "GET", lst(
@@ -476,7 +481,7 @@ if not ONLY or "dash_api_updates" in ONLY:
                "             mm.bat_mv, CASE WHEN mm.margin_db IS NULL OR mm.margin_db >= 254 THEN NULL ELSE mm.margin_db END AS margin_db,\n"
                "             COALESCE(mm.receptions, '{}'::jsonb) AS receptions, mm.last_seen,\n"
                "             " + ONLINE.format(a="mm") + " AS link_status\n"
-               "      FROM modems mm WHERE mm.last_seen > $1", required=False)
+               "      FROM modems mm WHERE mm.last_seen > $1 AND mm.dev_eui NOT IN " + HIDE_EUIS, required=False)
     # тип receptions в measurements/modems — jsonb: '{}'::json внутри COALESCE даёт ошибку типов
     patch_node("dash_api_updates", "updates", "COALESCE(mm.receptions, '{}'::json) AS receptions",
                "COALESCE(mm.receptions, '{}'::jsonb) AS receptions", required=False)
