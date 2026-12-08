@@ -207,26 +207,41 @@ DELETE FROM tag_values WHERE origin = 'virtual'
   AND split_part(tag_id, '/', 2) IN ('9', '17');
 
 -- ── 8b) состав почвенно-листовых постов (Пост 4–15) = лист + земляной зонд, БЕЗ воздуха
--- (08.12 вечер, владелец: «температура воздуха только на метеостанциях»). Отвязываем
--- воздух-каналы (t 1 / влажность 2) от почвенных двойников и убираем их виртуальную подкачку.
--- МС2/МС3 — метеостанции, их воздух не трогаем. Каналы в БД остаются (по отмашке — вернуть).
-UPDATE bindings SET valid_to = now()
-WHERE valid_to IS NULL AND channel_id IN (
-  SELECT c.id FROM channels c
-  JOIN virtual_doubles v ON v.eui = c.dev_eui
-  WHERE c.param_code IN (1, 2)
-    AND v.eui NOT IN ('0000BC573C470968', '000090573C470968'));
-UPDATE channels c SET status = 'unassigned'
-WHERE c.param_code IN (1, 2)
-  AND c.dev_eui IN (SELECT eui FROM virtual_doubles)
-  AND c.dev_eui NOT IN ('0000BC573C470968', '000090573C470968');
+-- (08.12 вечер, владелец: «температура воздуха только на метеостанциях»).
+-- ОТВЯЗКИ недостаточно: modem_sync каждые 5 мин перевязывает все каналы модема. Поэтому
+-- воздух-каналы (param 1/2) почвенных двойников УДАЛЯЕМ (теги+значения+каналы+пары map);
+-- история остаётся в measurements — при появлении air-датчика ЭТЛ пересоздаст каналы.
+-- МС2 (BC57) и МС3 (90573) — метеостанции, их воздух НЕ трогаем.
+DELETE FROM tag_values
+WHERE origin = 'virtual'
+  AND split_part(tag_id, '/', 2) IN ('1', '2')
+  AND split_part(tag_id, '/', 1) IN (
+    SELECT eui FROM virtual_doubles
+    WHERE eui NOT IN ('0000BC573C470968', '000090573C470968'));
+DELETE FROM tag_values
+WHERE split_part(tag_id, '/', 2) IN ('1', '2')
+  AND split_part(tag_id, '/', 1) IN (
+    SELECT eui FROM virtual_doubles
+    WHERE eui NOT IN ('0000BC573C470968', '000090573C470968'));
+DELETE FROM bindings
+WHERE channel_id IN (
+  SELECT id FROM channels
+  WHERE param_code IN (1, 2)
+    AND dev_eui IN (SELECT eui FROM virtual_doubles
+                    WHERE eui NOT IN ('0000BC573C470968', '000090573C470968')));
+DELETE FROM tags
+WHERE channel_id IN (
+  SELECT id FROM channels
+  WHERE param_code IN (1, 2)
+    AND dev_eui IN (SELECT eui FROM virtual_doubles
+                    WHERE eui NOT IN ('0000BC573C470968', '000090573C470968')));
+DELETE FROM channels
+WHERE param_code IN (1, 2)
+  AND dev_eui IN (SELECT eui FROM virtual_doubles
+                  WHERE eui NOT IN ('0000BC573C470968', '000090573C470968'));
 DELETE FROM virtual_map
 WHERE split_part(dst_tag, '/', 2) IN ('1', '2')
-  AND split_part(dst_tag, '/', 1) IN (SELECT eui FROM virtual_doubles)
-  AND split_part(dst_tag, '/', 1) NOT IN ('0000BC573C470968', '000090573C470968');
-DELETE FROM tag_values
-WHERE origin = 'virtual' AND split_part(tag_id, '/', 2) IN ('1', '2')
-  AND split_part(tag_id, '/', 1) IN (
+  AND split_part(dst_tag, '/', 1) IN (
     SELECT eui FROM virtual_doubles
     WHERE eui NOT IN ('0000BC573C470968', '000090573C470968'));
 
