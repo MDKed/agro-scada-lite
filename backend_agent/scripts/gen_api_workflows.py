@@ -498,6 +498,22 @@ if not ONLY or "dash_api_updates" in ONLY:
                "            || NULLIF(split_part(tv.tag_id, '/', 3), '')::int || ' см'\n"
                "       ELSE COALESCE(b.display_name, pd.name, tv.tag_id) END AS name,",
                required=True)
+    # 08.12 (владелец): осадки — СУММА за последние 24 ч, а не «последнее застывшее значение»
+    patch_node("dash_api_tags_current", "tags current",
+               "         tv.value,\n         tv.quality,",
+               "         CASE WHEN split_part(tv.tag_id, '/', 2) = '9'\n"
+               "              THEN COALESCE((SELECT sum(v2.value) FROM tag_values v2\n"
+               "                             WHERE v2.tag_id = tv.tag_id\n"
+               "                               AND v2.ts_measured > now() - interval '24 hours'), 0)\n"
+               "              ELSE tv.value END AS value,\n"
+               "         tv.quality,",
+               required=True)
+    patch_node("dash_api_tags_current", "tags current",
+               "ELSE COALESCE(b.display_name, pd.name, tv.tag_id) END AS name,",
+               "WHEN split_part(tv.tag_id, '/', 2) = '9'\n"
+               "       THEN COALESCE(b.display_name, pd.name, tv.tag_id) || ' (24 ч)'\n"
+               "       ELSE COALESCE(b.display_name, pd.name, tv.tag_id) END AS name,",
+               required=True)
 
 print("ok:", len(created))
 for c in created:

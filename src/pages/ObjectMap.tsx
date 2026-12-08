@@ -209,7 +209,8 @@ export function ObjectMap({
   const [base, setBase] = useState<BaseKind>('offline')
   const [showZones, setShowZones] = useState(true)
   const [showLabels, setShowLabels] = useState(false)
-  const [drawKey, setDrawKey] = useState<'main' | 'old' | null>('main')
+  // по умолчанию чертёж скрыт (08.12, владелец) — включается в панели «Слои»
+  const [drawKey, setDrawKey] = useState<'main' | 'old' | null>(null)
   const [opacity, setOpacity] = useState(0.7)
   const [filter, setFilter] = useState<PostFilter>('all')
   const [placingId, setPlacingId] = useState<number | null>(null)
