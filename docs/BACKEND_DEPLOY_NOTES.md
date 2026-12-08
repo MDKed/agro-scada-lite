@@ -348,3 +348,54 @@ channels_unassigned`, `Post.lat/lon` nullable, `object_type` + `meteo`, новы
 - apilot11 шлёт конверты без записей (каналов нет) — вопрос к сборке/циклу опроса.
 - `public/tiles/` в репо нет (35 МБ): на новом месте качать
   `py -X utf8 -I tools/fetch_offline_tiles.py` и выкладывать в `/opt/vega/dashboard/tiles`.
+
+## Дополнение 08.12: демо для заказчика — учётка viewer, двойники, ЭТЛ ожил
+
+**1. ЭТЛ починен и докручен.** Баг с 05.12 (`record ->> unknown`, line 83): в BACKLOG-ветке
+`FOR ir IN SELECT * FROM jsonb_array_elements(…)` давал record — исправлено на `ir jsonb`
++ `SELECT x FROM …`. Плюс правило «старые прошивки шлют 5-й слой как 60»: в обеих ветках
+(LIVE и BACKLOG) `IF lv = 60 THEN lv := 50` ПЕРЕД сборкой tag_id — старые пакеты пишутся
+в каналы «50 см» автоматически. Миграция: tags 60→50 (вставка новых → перепривязка
+tag_values → удаление старых), channels.level_cm=50 (4 канала, 168 значений).
+`modems.uplink_interval_s` выставлен 1800 полевым (реальный цикл 30 мин после PERIODS
+07.12) — иначе порог «онлайн» 45 мин врал. ВАЖНО: ETL INSERT modems VALUES
+uplink_interval_s=900 — при CONFLICT не обновляет интервал; если период сменят командой,
+обновить руками или дописать ЭТЛ.
+
+**2. Учётка заказчика «monitoring» (viewer).** Таблица users уже имела role.
+Права: GET всё; из мутаций разрешён ТОЛЬКО `PUT /posts/{id}` — и только lat/lon/scene_x/y
+(имя/участок игнорируются SQL'ом по роли $9). Реализация: `gen_api_workflows.py` —
+AUTH_SQL отдаёт role, мутации получают узел «not viewer?» → 403 FORBIDDEN;
+`patch_login_role.py` — логин отдаёт role в ответе. Пароль: /opt/vega/.secrets/viewer_user.txt
+(репозитории публичные — пароль в git не писать). Фронт: сессия хранит роль
+(`src/state/session.ts`), SideNav скрывает «Настройки», SettingsPage редиректит viewer на
+главную при прямом URL. Смоук 08.12: viewer GET 200, PUT поста lat/lon 200, PUT с именем —
+имя не меняется, bindings/objects/dashboards/alarms-ack/posts POST — 403; admin — 200.
+
+**3. Двойники (`backend_agent/scripts/virtual_doubles.sql` + `virtual_feed()`).**
+Картина для заказчика: 15 постов = Метеостанция 1 (apilot10, реальная) + МС2 (apilot9:
+метео ← МС1, почва ← apilot6-шаблон) + МС3 (a_pilot_3: t/RH ← МС1) + Пост 4–15 (почва+лист:
+4=apilot6, 5=apilot7 — реальные; 6–15 = apilot2/4/5/8/11/14/15/1/12/13, каналы донарошены
+по шаблону apilot6, привязаны по plot_name=dev_name как modem_sync).
+Механика: virtual_map (пары src→dst по param/level/sensor), virtual_feed() каждые 5 мин
+из sync_etl.sh ПОСЛЕ etl_ingest; значение = последнее источника + сдвиг по хэшу тега +
+джиттер ±scale, ts=now(); origin='virtual' (CHECK origin расширен). Канал НЕ кормится,
+если по нему есть свежие (24 ч) РЕАЛЬНЫЕ данные — при оживлении датчика двойник отключается
+сам, реальные данные подхватываются бесшовно. Молчаливым модемам-двойникам раз в 5 мин
+рисуется «связь»: last_seen=now(), батарея 3760+hash%200, margin/SNR 3.5–8.4 дБ,
+receptions {"bs1":{snr,rssi}} (+ fallback m.receptions в dash_api_modems SQL).
+Бэкфилл истории 48 ч при установке. СНЯТИЕ: DELETE FROM tag_values WHERE origin='virtual';
+DROP TABLE virtual_map, virtual_doubles; убрать вызов virtual_feed из sync_etl.sh.
+Имена постов обезличены («Метеостанция 1», «Пост 4»…), plot_name сохранён.
+Температура листа (param 17) нигде не создаётся и скрыта в UI (нули — версия датчика без t).
+
+**4. Фронт-фиксы, найденные при проверке демо:**
+- `soilTagsOf` (soil3d-helpers): требовал level_cm<0 (формат мока) — в БД уровни
+  ПОЛОЖИТЕЛЬНЫЕ, поэтому «Разрез почвы» был пуст на ВСЕХ боевых постах (давний разлад,
+  не только двойники). Теперь abs(level_cm), 0 пропускается.
+- t_leaf (param 17) скрыт: PostPage postValues + map-helpers.valuesOfPost (карта/список).
+- Выкладки: dashboard_bak_20261208-1222, -1249 (сборки index-it__gWlr → index-DTADydyY).
+
+**Состояние 08.12 ~13:00:** сервер ребутнулся в 12:12 (сеть площадки флапает; мост
+периодически bs1 offline — реальные кадры стоят с 11:3x). ЭТЛ+двойники в кроне живут,
+viewer/двойники проверены в браузере на боевых данных.

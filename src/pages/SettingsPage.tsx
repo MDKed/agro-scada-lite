@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import type { components } from '@/api/types.gen'
 import {
   useAllChannels,
@@ -12,6 +12,7 @@ import {
 import { useModems } from '@/api/endpoints/modems'
 import { useObjects, usePosts } from '@/api/endpoints/objects'
 import { useTagValues } from '@/api/endpoints/tags'
+import { getSessionRole } from '@/state/session'
 import { ru } from '@/i18n/ru'
 import { useUiStore } from '@/state/ui'
 import {
@@ -125,6 +126,9 @@ export function SettingsPage() {
   const [opsTab, setOpsTab] = useState<OperationsSubTab>(init.ops)
   const [preselectTemplateId, setPreselectTemplateId] = useState<string | null>(null)
   const simMode = useUiStore((st) => st.simMode)
+  // viewer (учётка заказчика, 08.12): пункт меню скрыт, прямой URL — назад на главную;
+  // мутации дополнительно запрещены бекендом (403). Проверка после хуков (rules-of-hooks)
+  const isViewer = getSessionRole() === 'viewer'
 
   // Переход по ссылке между разделами с самой страницы настроек (например, «привязать →»
   // из Оборудования, «НАСТРОЙКИ» в боковом меню): маршрут /settings/* тот же, страница не
@@ -142,6 +146,8 @@ export function SettingsPage() {
     setMainTab('accounting')
     setAccTab('objects')
   }
+
+  if (isViewer) return <Navigate to="/" replace />
 
   return (
     <main className={s.page}>

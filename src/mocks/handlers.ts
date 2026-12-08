@@ -236,7 +236,7 @@ export const handlers = [
       return HttpResponse.json({
         token,
         expires_at: iso(now + 8 * 3_600_000),
-        user: { id: DEMO_USER.id, login: DEMO_USER.login },
+        user: { id: DEMO_USER.id, login: DEMO_USER.login, role: 'universal' },
       })
     }
     store.loginFails.count += 1

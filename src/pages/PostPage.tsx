@@ -98,7 +98,13 @@ function usePostPageData(objId: number, pId: number) {
   const post = posts?.find((p) => p.id === pId)
 
   const postValues = useMemo(
-    () => ((current ?? []) as TagValueT[]).filter((v) => v.post_id === pId),
+    () =>
+      ((current ?? []) as TagValueT[]).filter(
+        (v) =>
+          v.post_id === pId &&
+          // температура листа не показывается (в полях нули — версия датчика без t, 08.12)
+          (v.tag_id ?? '').split('/')[1] !== '17',
+      ),
     [current, pId],
   )
 

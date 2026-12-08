@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useAlarms } from '@/api/endpoints/alarms'
+import { getSessionRole } from '@/state/session'
 import { ru } from '@/i18n/ru'
 import s from './shell.module.css'
 
@@ -133,10 +134,13 @@ export function SideNav() {
           {ICONS.audit}
           <span>{ru.shell.navAudit}</span>
         </NavLink>
-        <NavLink to="/settings/objects" className={linkClass}>
-          {ICONS.settings}
-          <span>{ru.shell.navSettings}</span>
-        </NavLink>
+        {/* viewer (учётка заказчика, 08.12): настройки скрыты; бекенд дополнительно отвечает 403 */}
+        {getSessionRole() !== 'viewer' && (
+          <NavLink to="/settings/objects" className={linkClass}>
+            {ICONS.settings}
+            <span>{ru.shell.navSettings}</span>
+          </NavLink>
+        )}
       </div>
     </nav>
   )

@@ -42,6 +42,8 @@ export interface paths {
                             user?: {
                                 id?: number;
                                 login?: string;
+                                /** @description universal / viewer (просмотр и перемещение постов) */
+                                role?: string;
                             };
                         };
                     };

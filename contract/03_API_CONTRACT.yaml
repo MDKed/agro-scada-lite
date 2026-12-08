@@ -238,7 +238,7 @@ paths:
       security: []
       requestBody: { content: { application/json: { schema: { type: object, required: [login, password], properties: { login: { type: string }, password: { type: string } } } } } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { token: { type: string }, expires_at: { type: string, format: date-time }, user: { type: object, properties: { id: { type: integer }, login: { type: string } } } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { token: { type: string }, expires_at: { type: string, format: date-time }, user: { type: object, properties: { id: { type: integer }, login: { type: string }, role: { type: string, description: 'universal / viewer (просмотр и перемещение постов)' } } } } } } } }
         '401': { $ref: '#/components/responses/Error401' }
   /auth/logout:
     post: { responses: { '204': { description: OK } } }

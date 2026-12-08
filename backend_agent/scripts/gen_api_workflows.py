@@ -30,11 +30,12 @@ for a in sys.argv[1:]:
 N8N = "http://127.0.0.1:5678/api/v1"
 KEY = open("/opt/vega/.secrets/n8n_api_key").read().strip()
 CRED = {"postgres": {"id": "klqYIZF2uLE4jl4n", "name": "vega PG (n8n)"}}
-AUTH_SQL = ("SELECT COALESCE((SELECT json_build_object('user_id', u.id, 'login', u.login)\n"
+AUTH_SQL = ("SELECT COALESCE((SELECT json_build_object('user_id', u.id, 'login', u.login, 'role', COALESCE(u.role, 'universal'))\n"
             "  FROM sessions s JOIN users u ON u.id = s.user_id\n"
             "  WHERE s.token_hash = encode(digest($1, 'sha256'), 'hex') AND s.expires_at > now() LIMIT 1),\n"
             "  'null'::json) AS session")
 ERR401 = '{"error":{"code":"UNAUTHORIZED","message":"Токен отсутствует или истёк"}}'
+ERR403 = '{"error":{"code":"FORBIDDEN","message":"Учётная запись только для просмотра"}}'
 ERR404 = '{"error":{"code":"NOT_FOUND","message":"Не найдено"}}'
 
 PARSE_BASE = r"""
@@ -83,7 +84,10 @@ def cond(expr):
             "combinator": "and"}
 
 
-def mk(name, path, method, sql, repl="", extra="", single=False, gate=True, code=200):
+def mk(name, path, method, sql, repl="", extra="", single=False, gate=True, code=200,
+       viewer=None):
+    """viewer: None = авто (мутации получают запрет для роли viewer, GET — без проверки);
+    'limited' (posts-update) — без гейта, поля ограничивает сам SQL по роли ($N = роль)."""
     nodes, conns = [], {}
     x = [-1000]
 
@@ -123,6 +127,16 @@ def mk(name, path, method, sql, repl="", extra="", single=False, gate=True, code
         link("session", "session ok?")
         link("session ok?", "R401 expired", 1)
         prev = "session ok?"
+        if method != "GET" and viewer is None:
+            # роль viewer: любая мутация, кроме явно разрешённой, → 403 (08.12, учётка заказчика)
+            nodes.append({"id": "i4", "name": "not viewer?", "type": "n8n-nodes-base.if", "typeVersion": 2,
+                          "position": nx(), "parameters": {"conditions": cond(
+                              "($json.session && $json.session.role) !== 'viewer'"), "options": {}}})
+            nodes.append({"id": "r403", "name": "R403 viewer", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1,
+                          "position": nx(180), "parameters": {"respondWith": "json", "responseBody": ERR403, "options": {"responseCode": 403}}})
+            link(prev, "not viewer?")
+            link("not viewer?", "R403 viewer", 1)
+            prev = "not viewer?"
     if sql:
         nodes.append({"id": "q1", "name": "query", "type": "n8n-nodes-base.postgres", "typeVersion": 2.6,
                       "position": nx(), "credentials": CRED,
@@ -166,7 +180,7 @@ WF = []
 MODEM_COLS = ("m.dev_eui, m.dev_name, m.object_id, m.lorawan_class, m.uplink_interval_s, m.fw_version, m.bat_mv, "
               "mi.id_dev,\n"
               "CASE WHEN m.margin_db IS NULL OR m.margin_db >= 254 THEN NULL ELSE m.margin_db END AS margin_db,\n"
-              "COALESCE(mx.rep, '{}'::jsonb) AS receptions, m.last_seen,\n" + ONLINE.format(a="m") + " AS link_status,\n"
+              "COALESCE(mx.rep, NULLIF(m.receptions, '{}'::jsonb), '{}'::jsonb) AS receptions, m.last_seen,\n" + ONLINE.format(a="m") + " AS link_status,\n"
               "(SELECT count(*) FROM channels c WHERE c.dev_eui = m.dev_eui AND c.status = 'assigned') AS channels_assigned,\n"
               "(SELECT count(*) FROM channels c WHERE c.dev_eui = m.dev_eui AND c.status <> 'assigned') AS channels_unassigned")
 WF.append(mk("dash_api_modems", "modems", "GET", lst(
@@ -253,12 +267,13 @@ WF.append(mk("dash_api_posts_post", "posts", "POST", (
     extra=COORDS, single=True))
 
 # ---------- PUT /posts/{id} (BR-FE-9: позиция поста lat/lon + scene_x/y, имя, участок) ----------
+# Роль в $9: viewer может менять ТОЛЬКО lat/lon/scene_x/y (демо-учётка заказчика, 08.12)
 WF.append(mk("dash_api_posts_put", "posts-update", "PUT", (
     "WITH prev AS (SELECT row_to_json(p) AS j FROM posts p WHERE id = NULLIF($1,'')::int),\n"
     "upd AS (\n"
     "  UPDATE posts SET\n"
-    "    name      = CASE WHEN $2 = '-' THEN name ELSE convert_from(decode($2,'hex'),'UTF8') END,\n"
-    "    plot_name = CASE WHEN $3 = '-' THEN plot_name WHEN $3 = '~' THEN NULL ELSE convert_from(decode($3,'hex'),'UTF8') END,\n"
+    "    name      = CASE WHEN $9 = 'viewer' THEN name WHEN $2 = '-' THEN name ELSE convert_from(decode($2,'hex'),'UTF8') END,\n"
+    "    plot_name = CASE WHEN $9 = 'viewer' THEN plot_name WHEN $3 = '-' THEN plot_name WHEN $3 = '~' THEN NULL ELSE convert_from(decode($3,'hex'),'UTF8') END,\n"
     "    lat       = CASE WHEN $4 = '-' THEN lat ELSE NULLIF($4,'~')::double precision END,\n"
     "    lon       = CASE WHEN $5 = '-' THEN lon ELSE NULLIF($5,'~')::double precision END,\n"
     "    scene_x   = CASE WHEN $6 = '-' THEN scene_x ELSE NULLIF($6,'~')::double precision END,\n"
@@ -268,8 +283,10 @@ WF.append(mk("dash_api_posts_put", "posts-update", "PUT", (
     # повторное чтение таблицы вернуло бы старые значения. Всегда одна строка (NULL = не найдено).
     "aud AS (" + AUDIT_INS % ("$8", "post.update", "post", "$1") + ")\n"
     "SELECT (SELECT row_to_json(q) FROM (SELECT id, object_id, name, plot_name, lat, lon, scene_x, scene_y FROM upd) q) AS out"),
-    ",".join([P(k) for k in ("id", "name", "plot_name", "lat", "lon", "scene_x", "scene_y")] + [LOGIN]),
-    extra="p.id = id;\n" + COORDS.replace("p.object_id = tri('object_id'); ", ""), single=True))
+    ",".join([P(k) for k in ("id", "name", "plot_name", "lat", "lon", "scene_x", "scene_y")]
+            + ["={{ $('session').first().json.session ? $('session').first().json.session.login : 'agent' }}",
+               "={{ $('session').first().json.session ? $('session').first().json.session.role : 'universal' }}"]),
+    extra="p.id = id;\n" + COORDS.replace("p.object_id = tri('object_id'); ", ""), single=True, viewer="limited"))
 
 # ---------- PUT /objects/{id} (+ аудит; tri-state координат) ----------
 WF.append(mk("dash_api_object_put", "objects-update", "PUT", (

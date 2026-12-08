@@ -208,7 +208,8 @@ export function sliderTimeLabel(ms: number, period: SoilPeriod): string {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${hhmm}`
 }
 
-/** soil3d: грунтовые каналы поста по видам (07 §3.2 — level_cm < 0) — из PostPage.tsx */
+/** soil3d: грунтовые каналы поста по видам (07 §3.2 — level_cm < 0) — из PostPage.tsx.
+ *  Бой 08.12: в БД уровни ПОЛОЖИТЕЛЬНЫЕ (10…50 см) — берём модуль; 0 (не задан) пропускаем. */
 export function soilTagsOf(
   channels: ChannelT[],
   tagIds: Set<string>,
@@ -217,8 +218,15 @@ export function soilTagsOf(
   return channels
     .filter(
       (ch) =>
-        ch.param_code === code && (ch.level_cm ?? 0) < 0 && ch.tag_id && tagIds.has(ch.tag_id),
+        ch.param_code === code &&
+        ch.tag_id &&
+        tagIds.has(ch.tag_id) &&
+        (ch.level_cm ?? 0) !== 0,
     )
-    .map((ch) => ({ tagId: ch.tag_id!, depthCm: -(ch.level_cm ?? 0), unit: ch.unit ?? '' }))
+    .map((ch) => ({
+      tagId: ch.tag_id!,
+      depthCm: Math.abs(ch.level_cm ?? 0),
+      unit: ch.unit ?? '',
+    }))
     .sort((a, b) => a.depthCm - b.depthCm)
 }
