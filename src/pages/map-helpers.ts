@@ -68,11 +68,11 @@ export function splitPlaced(posts: PostT[]): { placed: PostT[]; unplaced: PostT[
 }
 
 /** Служебные каналы, не показываемые в UI (08.12, решение владельца): температура листа (17,
- *  в полях нули — версия датчика без t), температура от чипа BMP280 («воздух», sensor 7)
- *  и осадки (9) — дождя нет, виртуальные осадки не клонируются. */
+ *  в полях нули — версия датчика без t) и температура от чипа BMP280 («воздух», sensor 7).
+ *  Осадки (9) показываются — значения реальные из дождевика (08.12 вечер: скрытие откат). */
 export function isServiceTag(tagId: string | undefined | null): boolean {
   const seg = (tagId ?? '').split('/')
-  if (seg[1] === '17' || seg[1] === '9') return true
+  if (seg[1] === '17') return true
   return seg[1] === '1' && seg[3] === '7'
 }
 
