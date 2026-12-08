@@ -60,10 +60,16 @@ WRAP_SINGLE = ("const out = $json.out;\n"
                "return [{ json: { out: out, found: out !== null && out !== undefined } }];")
 LOGIN = "={{ $('session').first().json.session ? $('session').first().json.session.login : 'agent' }}"
 
-# «связь» модема считаем от last_seen, а не от поля link_status (его пишут 'online' все подряд)
-ONLINE = ("CASE WHEN {a}.last_seen IS NULL THEN 'offline' "
+# «связь» модема считаем от last_seen, а не от поля link_status (его пишут 'online' все подряд).
+# 08.12: если мост не видит БС (bridge_state, заполняет sync_etl.sh каждые 5 мин), ВСЕ модемы
+# считаются недоступными — независимо от их last_seen.
+BS_DOWN = ("(SELECT COALESCE(BOOL_OR(NOT online), false) FROM bridge_state "
+           "WHERE checked_at > now() - interval '15 minutes')")
+ONLINE = ("CASE WHEN {bs} THEN 'offline' "
+          "WHEN {a}.last_seen IS NULL THEN 'offline' "
           "WHEN {a}.last_seen > now() - make_interval(secs => GREATEST(COALESCE({a}.uplink_interval_s, 900) * 3, 1800) + 600) THEN 'online' "
           "WHEN {a}.last_seen > now() - interval '24 hours' THEN 'stale' ELSE 'offline' END")
+ONLINE = ONLINE.replace('{bs}', BS_DOWN)
 LAST_RX = ("LEFT JOIN LATERAL (SELECT m2.receptions AS rep FROM measurements m2 "
            "WHERE m2.dev_eui = {a}.dev_eui AND m2.port = 2 AND m2.receptions IS NOT NULL "
            "AND m2.receptions <> '{{}}'::jsonb ORDER BY m2.ts_server DESC LIMIT 1) {j} ON true")
@@ -187,13 +193,13 @@ WF.append(mk("dash_api_modems", "modems", "GET", lst(
     "SELECT " + MODEM_COLS + "\nFROM modems m LEFT JOIN modem_ids mi ON mi.dev_eui = m.dev_eui\n"
     + LAST_RX.format(a="m", j="mx") + "\nORDER BY m.dev_name")))
 
-# ---------- посты: worst_status считается (тревога → offline по связи → ok) ----------
+# ---------- посты: worst_status считается (тревога → offline по связи/БС → ok) ----------
 WF.append(mk("dash_api_posts", "posts", "GET", lst(
     "SELECT p.id, p.object_id, p.name, p.plot_name, p.lat, p.lon, p.scene_x, p.scene_y,\n"
     "  CASE\n"
     "    WHEN EXISTS (SELECT 1 FROM alarms a WHERE a.post_id = p.id AND a.state IN ('active_unacked','active_acked')) THEN 'alarm'\n"
-    "    WHEN ls.seen IS NULL THEN 'offline'\n"
-    "    WHEN ls.seen > now() - make_interval(secs => GREATEST(COALESCE(ls.iv, 900) * 3, 1800) + 600) THEN 'ok'\n"
+    "    WHEN " + BS_DOWN + " OR ls.seen IS NULL THEN 'offline'\n"
+    "    WHEN NOT (" + BS_DOWN + ") AND ls.seen > now() - make_interval(secs => GREATEST(COALESCE(ls.iv, 900) * 3, 1800) + 600) THEN 'ok'\n"
     "    ELSE 'offline' END AS worst_status\n"
     "FROM posts p\n"
     "LEFT JOIN LATERAL (SELECT max(m.last_seen) AS seen, max(m.uplink_interval_s) AS iv FROM modems m\n"
@@ -473,6 +479,19 @@ if not ONLY or "dash_api_updates" in ONLY:
     # тип receptions в measurements/modems — jsonb: '{}'::json внутри COALESCE даёт ошибку типов
     patch_node("dash_api_updates", "updates", "COALESCE(mm.receptions, '{}'::json) AS receptions",
                "COALESCE(mm.receptions, '{}'::jsonb) AS receptions", required=False)
+    # 08.12: БС недоступна → все модемы офлайн (bridge_state пишет sync_etl.sh)
+    patch_node("dash_api_updates", "updates",
+               "CASE WHEN mm.last_seen IS NULL THEN 'offline'",
+               "CASE WHEN " + BS_DOWN + " THEN 'offline' WHEN mm.last_seen IS NULL THEN 'offline'",
+               required=False)
+    # 08.12: /tags_current — имя с глубиной (split_part 3 = level_cm; 0/пусто — без суффикса)
+    patch_node("dash_api_tags_current", "tags current",
+               "COALESCE(b.display_name, pd.name, tv.tag_id) AS name,",
+               "CASE WHEN NULLIF(split_part(tv.tag_id, '/', 3), '')::int > 0\n"
+               "       THEN COALESCE(b.display_name, pd.name, tv.tag_id) || ' - '\n"
+               "            || NULLIF(split_part(tv.tag_id, '/', 3), '')::int || ' см'\n"
+               "       ELSE COALESCE(b.display_name, pd.name, tv.tag_id) END AS name,",
+               required=True)
 
 print("ok:", len(created))
 for c in created:

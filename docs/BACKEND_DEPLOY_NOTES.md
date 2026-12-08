@@ -399,3 +399,17 @@ DROP TABLE virtual_map, virtual_doubles; убрать вызов virtual_feed и
 **Состояние 08.12 ~13:00:** сервер ребутнулся в 12:12 (сеть площадки флапает; мост
 периодически bs1 offline — реальные кадры стоят с 11:3x). ЭТЛ+двойники в кроне живут,
 viewer/двойники проверены в браузере на боевых данных.
+
+### 08.12 (вечер, по фидбеку владельца): гейт БС, глубины в именах, t бокса скрыт
+- **БС недоступна → все модемы офлайн.** sync_etl.sh раз в 5 мин пишет в `bridge_state`
+  (online, checked_at) результат `curl :8081/health` (servers_online 0/1).
+  `/modems`, `/posts` (worst_status), `/updates` при online=false (свежее 15 мин) считают
+  все модемы offline — BS_DOWN в `gen_api_workflows.py` (ONLINE / worst_status / patch updates).
+  ВАЖНО: гейт тотальный — демо-двойники тоже гаснут при недоступной БС (по словам владельца
+  «все модемы»; если двойники должны оставаться «онлайн» — исключить их EUI из BS_DOWN-условия).
+- **Имена с глубиной:** /tags/current `name` = «Влажность грунта - 10 см» (level из tag_id,
+  split_part 3; 0/пусто — без суффикса). Это покрывает карту (popup/список) и легенды
+  графиков (ChartWidget строит имена из /tags/current; /tags/history имён не отдаёт).
+  patch_node('dash_api_tags_current', 'tags current', …) в генераторе.
+- **t бокса скрыт:** изServiceTag = param 17 ИЛИ (param 1 И sensor 7 — «Температура воздуха»
+  от BMP280); `src/pages/map-helpers.ts` isServiceTag + valuesOfPost, `PostPage` postValues.

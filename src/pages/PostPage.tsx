@@ -21,6 +21,7 @@ import { CardWidget } from '@/widgets/Card'
 import { ChartWidget } from '@/widgets/Chart'
 import { formatNumber } from '@/widgets/quality'
 import ws from '@/widgets/widgets.module.css'
+import { isServiceTag } from './map-helpers'
 import { soilTagsOf } from './soil3d-helpers'
 import { batteryPercent, bsLabel, batteryText } from './post-helpers'
 import { SoilProbe } from './SoilProbe'
@@ -99,12 +100,7 @@ function usePostPageData(objId: number, pId: number) {
 
   const postValues = useMemo(
     () =>
-      ((current ?? []) as TagValueT[]).filter(
-        (v) =>
-          v.post_id === pId &&
-          // температура листа не показывается (в полях нули — версия датчика без t, 08.12)
-          (v.tag_id ?? '').split('/')[1] !== '17',
-      ),
+      ((current ?? []) as TagValueT[]).filter((v) => v.post_id === pId && !isServiceTag(v.tag_id)),
     [current, pId],
   )
 

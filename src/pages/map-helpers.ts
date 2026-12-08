@@ -67,9 +67,17 @@ export function splitPlaced(posts: PostT[]): { placed: PostT[]; unplaced: PostT[
   return { placed, unplaced }
 }
 
+/** Служебные каналы, не показываемые в UI (08.12, решение владельца): температура листа (17,
+ *  в полях нули — версия датчика без t) и температура от чипа BMP280 («воздух», sensor 7). */
+export function isServiceTag(tagId: string | undefined | null): boolean {
+  const seg = (tagId ?? '').split('/')
+  if (seg[1] === '17') return true
+  return seg[1] === '1' && seg[3] === '7'
+}
+
 /** Текущие значения поста: /tags/current отдаёт post_id по активной привязке */
 export function valuesOfPost(postId: number, current: TagValueT[]): TagValueT[] {
-  return current.filter((v) => v.post_id === postId)
+  return current.filter((v) => v.post_id === postId && !isServiceTag(v.tag_id))
 }
 
 /** tag_id = '<dev_eui>/<param>/<level>/<sensor>' → модемы, чьи каналы привязаны к посту */
