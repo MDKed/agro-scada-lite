@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { login, logout } from '@/api/endpoints/auth'
 import { server } from '@/mocks/node'
 import { applyScenario } from '@/mocks/scenarios'
@@ -42,6 +42,7 @@ beforeAll(() => {
 
 afterEach(() => {
   applyScenario('normal') // сбрасывает и счётчик rate-limit мока
+  vi.unstubAllEnvs()
   clearSession()
 })
 
@@ -57,6 +58,28 @@ describe('LoginPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/objects'))
     expect(getSessionToken()).toBeTruthy()
+  })
+
+  it('09.12: в history.state остался путь с basename от старой сборки — после входа на главную, а не /dash/dash/login', async () => {
+    vi.stubEnv('BASE_URL', '/dash/') // как в прод-сборке
+    const user = userEvent.setup()
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <p>home-page</p> },
+        { path: '/login', element: <LoginPage /> },
+      ],
+      {
+        basename: '/dash',
+        // вкладка стояла на экране входа ещё до исправления: from уже испорчен
+        initialEntries: [{ pathname: '/dash/login', state: { from: '/dash/login' } }],
+      },
+    )
+    render(<RouterProvider router={router} />)
+
+    await fillAndSubmit(user, 'demo', 'demo')
+
+    expect(await screen.findByText('home-page')).toBeInTheDocument()
+    expect(router.state.location.pathname).not.toContain('/dash/dash')
   })
 
   it('неверный пароль — сообщение из ru.ts, сессии нет', async () => {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { formatApiError } from '@/api/errors'
 import { login } from '@/api/endpoints/auth'
+import { safeReturnTo } from '@/app/returnTo'
 import logo from '@/assets/brand/logo.svg'
 import { ru } from '@/i18n/ru'
 import { getSessionToken } from '@/state/session'
@@ -21,7 +22,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const from = (location.state as { from?: string } | null)?.from
+  // возврат — только на внутреннюю страницу (без basename, не /login): в history.state
+  // мог остаться '/dash/login' от прошлой сборки — после входа /dash/dash/login (404)
+  const from = safeReturnTo((location.state as { from?: string } | null)?.from)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -30,7 +33,7 @@ export function LoginPage() {
     setError(null)
     try {
       await login(name, password)
-      navigate(from && from !== '/login' ? from : '/', { replace: true })
+      navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'UNAUTHORIZED') {
         setError(ru.login.wrongCredentials)
@@ -44,7 +47,7 @@ export function LoginPage() {
 
   // Уже вошли — на /login делать нечего
   if (getSessionToken()) {
-    queueMicrotask(() => navigate(from && from !== '/login' ? from : '/', { replace: true }))
+    queueMicrotask(() => navigate(from, { replace: true }))
   }
 
   return (

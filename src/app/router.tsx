@@ -3,6 +3,7 @@
 import { Navigate, createBrowserRouter, type DataRouter } from 'react-router'
 import { setUnauthorizedHandler } from '@/api/client'
 import { Shell } from './layout/Shell'
+import { stripBase } from './returnTo'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MorePage } from '@/pages/MorePage'
@@ -17,9 +18,13 @@ export function installUnauthorizedRedirect(router: DataRouter): void {
   // на несуществующий маршрут (/dash/updates?since=… → error boundary 404 — прод 04.12).
   setUnauthorizedHandler(() => {
     useUiStore.getState().setSimMode(false)
-    const here = router.state.location.pathname
-    const from = here !== '/login' ? here : '/'
-    void router.navigate('/login', { state: { from }, replace: true })
+    // router.state.location — «браузерный» путь, он включает basename (/dash/o/1):
+    // отрезаем, иначе «уже на /login» не узнаём и после входа уводит на /dash/dash/login
+    // (прод 09.12: второй 401 из серии перезаписал from на '/dash/login')
+    const here = stripBase(router.state.location.pathname, router.basename)
+    // уже на экране входа (серия 401, неверный пароль): путь возврата не перезаписываем
+    if (here === '/login') return
+    void router.navigate('/login', { state: { from: here }, replace: true })
   })
 }
 
