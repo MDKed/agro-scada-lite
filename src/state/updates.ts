@@ -1,5 +1,5 @@
 import type { components } from '@/api/types.gen'
-import { api } from '@/api/client'
+import { ApiError, api } from '@/api/client'
 import { queryClient } from '@/api/queryClient'
 import { toMskIso } from '@/lib/time'
 import { useUiStore } from './ui'
@@ -90,9 +90,13 @@ export function startUpdatesPolling(): () => void {
       useUiStore.getState().setOfflineSince(null)
       backoffMs = 5_000
       schedule(pickInterval(tracked.values()))
-    } catch {
+    } catch (err) {
       if (stopped) return
-      useUiStore.getState().setOfflineSince(toMskIso())
+      // 401 — сессия истекла (обвязка в app/router.tsx уводит на /login), а не «нет связи»:
+      // баннер не зажигаем, иначе после повторного входа он висел бы до первого успешного опроса
+      if (!(err instanceof ApiError && err.status === 401)) {
+        useUiStore.getState().setOfflineSince(toMskIso())
+      }
       schedule(backoffMs)
       backoffMs = Math.min(backoffMs * 2, 60_000)
     }

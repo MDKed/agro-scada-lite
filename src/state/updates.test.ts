@@ -1,8 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { queryClient } from '@/api/queryClient'
+import { clearSession, getSessionToken, setSessionToken } from '@/state/session'
+import { useUiStore } from '@/state/ui'
 import {
   applyUpdates,
   pickInterval,
+  startUpdatesPolling,
   trackCommands,
   UPDATES_INTERVAL_MS,
   FAST_INTERVAL_MS,
@@ -10,7 +13,41 @@ import {
 
 // Приёмка T06: раскладка /updates в кэш и выбор интервала (02 §3)
 
-afterEach(() => queryClient.clear())
+afterEach(() => {
+  queryClient.clear()
+  vi.unstubAllGlobals()
+  useUiStore.getState().setOfflineSince(null)
+  clearSession()
+})
+
+describe('поллер: баннер «Нет связи» (09.12, прод)', () => {
+  // один опрос с подменённым ответом; возврат — состояние баннера после обработки
+  async function firstPoll(answer: () => Promise<Response>): Promise<string | null> {
+    setSessionToken('t1')
+    vi.stubGlobal('fetch', vi.fn(answer))
+    const stop = startUpdatesPolling()
+    await new Promise((r) => setTimeout(r, 20))
+    stop()
+    return useUiStore.getState().offlineSince
+  }
+
+  it('401 — сессия истекла, а не «нет связи»: баннер не зажигается', async () => {
+    const since = await firstPoll(async () => new Response('{}', { status: 401 }))
+    expect(since).toBeNull()
+    expect(getSessionToken()).toBeNull()
+  })
+
+  it('ошибка сервера и обрыв сети — баннер зажигается', async () => {
+    expect(await firstPoll(async () => new Response('{}', { status: 500 }))).not.toBeNull()
+    expect(await firstPoll(() => Promise.reject(new TypeError('Failed to fetch')))).not.toBeNull()
+  })
+
+  it('успешный опрос гасит баннер', async () => {
+    useUiStore.getState().setOfflineSince('2026-12-09T10:41:00.000+03:00')
+    await firstPoll(async () => new Response('{"server_ts":"t1"}', { status: 200 }))
+    expect(useUiStore.getState().offlineSince).toBeNull()
+  })
+})
 
 describe('applyUpdates', () => {
   it('раскладывает теги, команды, тревоги, исполнителей и модемы в кэш', () => {

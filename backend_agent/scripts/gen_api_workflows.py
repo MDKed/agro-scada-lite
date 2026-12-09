@@ -490,14 +490,38 @@ if not ONLY or "dash_api_updates" in ONLY:
                "CASE WHEN mm.last_seen IS NULL THEN 'offline'",
                "CASE WHEN " + BS_DOWN + " THEN 'offline' WHEN mm.last_seen IS NULL THEN 'offline'",
                required=False)
-    # 08.12: /tags_current — имя с глубиной (split_part 3 = level_cm; 0/пусто — без суффикса)
+    # 09.12: tags — только ПОСЛЕДНЕЕ значение тега (по ts_measured), а не все строки с
+    # ts_received > since. Первый опрос поллера идёт с since=1970: ~30 тыс. строк / ~10 МБ,
+    # JSON.stringify в Respond падал по таймауту выражения (500) → баннер «Нет связи» после
+    # каждой загрузки/входа. Результат для клиента тот же (он брал последнюю строку тега),
+    # правило как в /tags/current; 165 строк за ~3 мс при любом since (LATERAL по индексу).
+    # Грабли 09.12: v.tag_id обязателен в SELECT латерали — tv.tag_id читается снаружи; без него
+    # узел отвечал 500 (~2 мин на проде). Перед PUT полный текст запроса проверять EXPLAIN'ом
+    # в psql ($1 → литерал): --dry проверяет только совпадение old, не сам SQL.
+    patch_node("dash_api_updates", "updates",
+               "      FROM tag_values tv\n"
+               "      JOIN tags t ON t.id = tv.tag_id\n"
+               "      LEFT JOIN bindings b ON b.channel_id = t.channel_id AND b.valid_to IS NULL\n"
+               "      LEFT JOIN param_dict pd ON pd.code = (split_part(tv.tag_id, '/', 2))::smallint\n"
+               "      WHERE tv.ts_received > $1\n",
+               "      FROM tags t\n"
+               "      JOIN LATERAL (SELECT v.tag_id, v.value, v.quality, v.origin, v.ts_measured, v.ts_received\n"
+               "                    FROM tag_values v WHERE v.tag_id = t.id\n"
+               "                    ORDER BY v.ts_measured DESC LIMIT 1) tv ON true\n"
+               "      LEFT JOIN bindings b ON b.channel_id = t.channel_id AND b.valid_to IS NULL\n"
+               "      LEFT JOIN param_dict pd ON pd.code = (split_part(tv.tag_id, '/', 2))::smallint\n"
+               "      WHERE tv.ts_received > $1\n",
+               required=True)
+    # 08.12: /tags_current — имя с глубиной (split_part 3 = level_cm; 0/пусто — без суффикса).
+    # required=False: ниже этот же фрагмент расширяется «(24 ч)», и при повторном запуске ни old,
+    # ни new здесь уже не совпадают — это не ошибка SQL (неожиданный SQL поймает следующий патч)
     patch_node("dash_api_tags_current", "tags current",
                "COALESCE(b.display_name, pd.name, tv.tag_id) AS name,",
                "CASE WHEN NULLIF(split_part(tv.tag_id, '/', 3), '')::int > 0\n"
                "       THEN COALESCE(b.display_name, pd.name, tv.tag_id) || ' - '\n"
                "            || NULLIF(split_part(tv.tag_id, '/', 3), '')::int || ' см'\n"
                "       ELSE COALESCE(b.display_name, pd.name, tv.tag_id) END AS name,",
-               required=True)
+               required=False)
     # 08.12 (владелец): осадки — СУММА за последние 24 ч, а не «последнее застывшее значение»
     patch_node("dash_api_tags_current", "tags current",
                "         tv.value,\n         tv.quality,",
